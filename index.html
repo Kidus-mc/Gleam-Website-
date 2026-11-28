@@ -913,10 +913,13 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     if(!r.ok) throw new Error((d&&d.message)||('Request failed ('+r.status+').'));
     return d;
   }
-  const ZIPS_URL='https://cdn.jsdelivr.net/npm/zipcodes@8.0.0/lib/codes.js';
+  const ZIPS_URL='/assets/zips.json';
   let zipsP=null;
   function loadZips(){
-    if(!zipsP) zipsP=fetch(ZIPS_URL).then(r=>{if(!r.ok)throw new Error('zip');return r.text()}).then(t=>JSON.parse(t.slice(t.indexOf('{'),t.indexOf('};')+1))).catch(()=>{zipsP=null;return null});
+    // US ZIP centers, served from Gleam itself: { "20910": [lat, lng, city, state], ... }
+    if(!zipsP) zipsP=fetch(ZIPS_URL).then(r=>{if(!r.ok)throw new Error('zip');return r.json()})
+      .then(j=>{ const z={}; for(const k in j){ const a=j[k]; z[k]={latitude:a[0],longitude:a[1],city:a[2],state:a[3]} } return z })
+      .catch(()=>{zipsP=null;return null});
     return zipsP;
   }
   let ZT=null;
@@ -1325,11 +1328,16 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
   const locBtns=[...document.querySelectorAll('[data-loc]')];
   const locAsk=document.getElementById('locAsk'), locAskText=document.getElementById('locAskText');
   if(geoOK) locBtns.forEach(b=>b.hidden=false);
-  function getHere(){
-    return new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(
-      p=>ok({lat:p.coords.latitude,lng:p.coords.longitude}),no,
-      {enableHighAccuracy:false,timeout:15000,maximumAge:120000}));
+  function askPos(o){
+    return new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude}),no,o));
   }
+  // A quick, rough fix first. iPhones often fail that one ("position unavailable" or a timeout),
+  // so try once more asking for a precise fix. A "no" from the person is never retried.
+  async function getHere(){
+    try{ return await askPos({enableHighAccuracy:false,timeout:10000,maximumAge:300000}) }
+    catch(e){ if(!e||e.code===1) throw e; return askPos({enableHighAccuracy:true,timeout:20000,maximumAge:0}) }
+  }
+  const isApple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   async function nearestZip(here){
     const z=await loadZips(); if(!z) return null; ZT=z;
     let best=null, bd=1e9;
@@ -1345,14 +1353,20 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     await useZip(zip,here); render();
   }
   function geoErr(e){
-    if(e&&e.code===1) return 'Location is off for Gleam. Turn it on in your browser or phone settings, or enter your ZIP code.';
-    return 'We couldn’t find your location. Enter your ZIP code instead.';
+    if(e&&e.code===1) return isApple
+      ? 'Location is off for Gleam. On iPhone: Settings › Privacy & Security › Location Services › Safari Websites › While Using the App. Or enter your ZIP code.'
+      : 'Location is off for Gleam. Turn it on in your browser or phone settings, or enter your ZIP code.';
+    return isApple
+      ? 'Your iPhone couldn’t find your location. Check that Location Services is on (Settings › Privacy & Security), then try again, or enter your ZIP code.'
+      : 'We couldn’t find your location. Try again, or enter your ZIP code.';
   }
   async function useMyLocation(btn){
     const note=btn.closest('dialog')?addrErr:btn.closest('#heroZip')?heroZipNote:zipNote;
     btn.setAttribute('aria-busy','true'); note.textContent='Finding your location…';
     try{
-      const here=await getHere(), zip=await nearestZip(here);
+      const here=await getHere();
+      if(!await loadZips()){ note.textContent='We couldn’t load ZIP codes. Check your connection and try again.'; return }
+      const zip=await nearestZip(here);
       if(!zip){ note.textContent='Gleam only works in the US for now. Enter your ZIP code instead.'; return }
       await applyHere(here,zip);
       if(btn.closest('dialog')) closeAddr();
