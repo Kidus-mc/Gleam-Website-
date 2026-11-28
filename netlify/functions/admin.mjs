@@ -34,11 +34,14 @@ export default handle(async req => {
     const listing = { applicationId: id };
     for (const k of PUBLIC) if (a[k] !== undefined && a[k] !== '') listing[k] = a[k];
     // Re-applying (new prices) updates their existing listing of the same kind instead of adding a second one.
-    // "Same person" means the same login (ID, or the confirmed login email). Never the email typed on the form:
+    // "Same person" means the same login (ID, or the confirmed login email). Never the email typed on THIS form:
     // anyone can type someone else's email there, and matching on it would hand them that detailer's listing and bookings.
+    // An older application's typed email may match, though: the new applicant has proven they own their login email,
+    // and older applications (from before logins) only have the typed email.
     const login = String(a.memberEmail || '').toLowerCase();
+    const same = v => login && String(v || '').toLowerCase() === login;
     const mine = (await all('DetailerApplications')).filter(x => x._id !== id && (
-      (a.memberId && x.memberId === a.memberId) || (login && String(x.memberEmail || '').toLowerCase() === login))).map(x => x._id);
+      (a.memberId && x.memberId === a.memberId) || same(x.memberEmail) || same(x.email))).map(x => x._id);
     const old = mine.length ? (await all('Detailers', { filter: { applicationId: { $in: mine } } }))
       .find(l => !!l.serviceShop === !!a.serviceShop && (!a.serviceShop || l.shopName === a.shopName)) : null;
     if (old) await replaceItem('Detailers', old._id, listing);
