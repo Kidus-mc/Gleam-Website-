@@ -1242,6 +1242,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
         address:B.where==='mobile'?v('address'):'',zip:custLoc?custLoc.zip:'',preferredTime:dayLabel(B.day)+' · '+(B.time==='any'?'Any time':B.time),notes:v('notes')})});
       if(!r.ok){
         if(r.status===429){ bkGo.disabled=false; paint('same'); return bad('You’ve sent several requests in the last hour. Your detailers will be in touch soon.') }
+        if(r.status===403){ bkGo.disabled=false; paint('same'); return bad('Confirm your email first: open the link we sent when you signed up, then try again.') }
         if(r.status===401){ try{ sessionStorage.setItem('gleam-draft',JSON.stringify({id:d._id,k:B.k,adds:[...B.adds],where:B.where,date:days()[B.day].toDateString(),time:B.time,f:{customerName:v('customerName'),phone:v('phone'),email:v('email'),address:v('address'),notes:v('notes')}})) }catch(e){} location.assign('/login.html?returnTo='+encodeURIComponent('/?resume=1')); return; }
         throw new Error('book '+r.status);
       }
