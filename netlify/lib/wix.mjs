@@ -40,7 +40,11 @@ export async function memberFrom(req) {
   if (!r.ok) throw fail(401, 'login_required');
   const u = await r.json().catch(() => null);
   if (!u || !u.id) throw fail(401, 'login_required');
-  return { id: u.id, email: String(u.email || '').toLowerCase() };
+  // Team access and "what's mine" are matched by email, so an email only counts once its owner has proven it
+  // (clicked the confirmation link, or logged in with Google). This holds even if Supabase's
+  // "Confirm email" setting is ever switched off.
+  if (!u.email || !(u.email_confirmed_at || u.confirmed_at)) throw fail(403, 'email_not_confirmed');
+  return { id: u.id, email: String(u.email).toLowerCase() };
 }
 
 /* ---------- Calling Wix as the site owner ---------- */
