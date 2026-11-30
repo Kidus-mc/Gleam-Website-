@@ -1,4 +1,4 @@
-// Temporary: collects Content-Security-Policy reports while the policy is in report-only mode.
+// Collects Content-Security-Policy reports: anything the policy blocked shows up in Netlify's function log.
 // Logs only which rule was hit and what was blocked (no cookies, no personal data).
 export default async req => {
   if (req.method !== 'POST') return new Response(null, { status: 405 });
