@@ -43,4 +43,6 @@
     Permissions-Policy = "camera=(), microphone=(), geolocation=(self)"
     X-Frame-Options = "DENY"
     Content-Security-Policy = "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+    # Trial run of the full policy: the browser reports what it would block, blocks nothing.
+    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://manage.wix.com https://static.parastorage.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://static.parastorage.com; font-src 'self' https://fonts.gstatic.com https://static.parastorage.com; img-src 'self' data: blob: https://images.unsplash.com https://static.wixstatic.com https://static.parastorage.com; connect-src 'self' https://huskusxmuyxiucufcmkv.supabase.co https://www.wixapis.com https://frog.wix.com https://*.wixmp.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
     Strict-Transport-Security = "max-age=31536000"
