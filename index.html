@@ -1117,13 +1117,30 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
   // what gets saved: the real date ("Today" would be wrong by the time the detailer reads it)
   const fullDay=i=>{ const d=days()[i]; return DAYN[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate() };
   const isoDay=i=>{ const d=days()[i]; return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0') };
+  // The detailer's hours (B.av from /api/availability). No hours saved, or not loaded yet = any time.
+  const hoursSet=()=>!!(B.av&&B.av.hours);
+  const slotOpen=(i,t)=>{
+    if(past(i,t)) return false;
+    const av=B.av; if(!av) return true;
+    const iso=isoDay(i); if((av.daysOff||[]).includes(iso)||(av.busy||[]).includes(iso+'|'+t)) return false;
+    return !av.hours||(av.hours[days()[i].getDay()]||[]).includes(t);
+  };
+  const dayOpen=i=>TIMES.some(t=>slotOpen(i,t))||(!hoursSet()&&!(B.av&&(B.av.daysOff||[]).includes(isoDay(i)))&&i>0);
+  function loadAv(d){
+    const mine=B;
+    fetch('/api/availability?detailer='+encodeURIComponent(d._id)).then(r=>r.ok?r.json():null).then(av=>{
+      if(B!==mine||!av) return; B.av=av;
+      if(B.day!=null&&(!dayOpen(B.day)||(B.time&&B.time!=='any'&&!slotOpen(B.day,B.time)))){ B.time=null; if(!dayOpen(B.day)) B.day=null }
+      if(B.step===1) paint('same');
+    }).catch(()=>{});
+  }
   const shortWhen=()=>B.day==null?'':(B.day===0?'Today':B.day===1?'Tomorrow':DAYN[days()[B.day].getDay()])+(B.time?' '+(B.time==='any'?'any time':B.time):'');
   const bkTotal=()=>{ const A=adds(B.d); return (B.k&&B.k!=='addons'?(priceOf(B.d,B.k)||0):0)+[...B.adds].reduce((s,i)=>s+(A[i]?A[i].price:0),0) };
   function openBook(d,k){
     bkLast=document.activeElement;
     const base=Object.keys(PRICE_KEY).filter(x=>x!=='addons'&&priceOf(d,x)!=null);
     B={d,k:(k&&k!=='addons'&&priceOf(d,k)!=null)?k:(k==='addons'&&adds(d).length?'addons':(base.length===1?base[0]:null)),adds:new Set(),where:offersMobile(d)?'mobile':'shop',day:null,time:null,step:0,t:Date.now(),f:{customerName:'',phone:'',email:'',address:GP.address||'',notes:''}};
-    bkErr.textContent=''; bk.hidden=false; document.body.classList.add('bk-open'); if(lenis) lenis.stop();
+    bkErr.textContent=''; bk.hidden=false; document.body.classList.add('bk-open'); if(lenis) lenis.stop(); loadAv(d);
     paint(); requestAnimationFrame(()=>requestAnimationFrame(()=>bk.classList.add('on')));
     setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },80);
   }
@@ -1162,10 +1179,11 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
       bkGo.disabled=!ok; bkGo.textContent=ok?'Continue · '+fmt(t):'Choose a service';
     } else if(B.step===1){
       const D=days();
-      h='<div class="'+cls+'"><p class="bk-eye">'+esc(d.name)+' · '+(B.k==='addons'?'Add-ons':PKG[B.k])+'</p><h2 class="bk-title" id="bkTitle" tabindex="-1">Pick a time</h2><p class="bk-sub">'+esc(firstName(d.name))+' confirms the exact time with you.</p>'+
-        '<p class="bk-h">Day</p><div class="bk-days" role="radiogroup" aria-label="Day">'+D.map((x,i)=>'<button type="button" class="bk-chip" role="radio" data-day="'+i+'" aria-checked="'+(B.day===i)+'" aria-label="'+dayLabel(i)+'"'+(i===0&&TIMES.every(t=>past(0,t))?' disabled':'')+'><small>'+(i===0?'Today':DAYN[x.getDay()])+'</small><b>'+x.getDate()+'</b></button>').join('')+'</div>'+
-        '<p class="bk-h">Time</p><div class="bk-times" role="radiogroup" aria-label="Time">'+TIMES.map(t=>'<button type="button" class="bk-chip" role="radio" data-time="'+t+'" aria-checked="'+(B.time===t)+'"'+(B.day==null||past(B.day,t)?' disabled':'')+'>'+t+'</button>').join('')+
-        '<button type="button" class="bk-chip bk-any" role="radio" data-time="any" aria-checked="'+(B.time==='any')+'"'+(B.day==null?' disabled':'')+'>Any time that day</button></div></div>';
+      h='<div class="'+cls+'"><p class="bk-eye">'+esc(d.name)+' · '+(B.k==='addons'?'Add-ons':PKG[B.k])+'</p><h2 class="bk-title" id="bkTitle" tabindex="-1">Pick a time</h2><p class="bk-sub">'+(hoursSet()?'Showing the times '+esc(firstName(d.name))+' is free. ':'')+esc(firstName(d.name))+' confirms the exact time with you.</p>'+
+        '<p class="bk-h">Day</p><div class="bk-days" role="radiogroup" aria-label="Day">'+D.map((x,i)=>'<button type="button" class="bk-chip" role="radio" data-day="'+i+'" aria-checked="'+(B.day===i)+'" aria-label="'+dayLabel(i)+'"'+(dayOpen(i)?'':' disabled')+'><small>'+(i===0?'Today':DAYN[x.getDay()])+'</small><b>'+x.getDate()+'</b></button>').join('')+'</div>'+
+        '<p class="bk-h">Time</p><div class="bk-times" role="radiogroup" aria-label="Time">'+TIMES.map(t=>'<button type="button" class="bk-chip" role="radio" data-time="'+t+'" aria-checked="'+(B.time===t)+'"'+(B.day==null||!slotOpen(B.day,t)?' disabled':'')+'>'+t+'</button>').join('')+
+        '<button type="button" class="bk-chip bk-any" role="radio" data-time="any" aria-checked="'+(B.time==='any')+'"'+(B.day==null||!dayOpen(B.day)?' disabled':'')+'>Any time that day</button></div>'+
+        (B.day!=null&&hoursSet()&&!TIMES.some(t=>slotOpen(B.day,t))?'<p class="bk-note">'+esc(firstName(d.name))+' is fully booked that day. Try another day.</p>':'')+'</div>';
       const ok=B.day!=null&&B.time; bkGo.disabled=!ok; bkGo.textContent=ok?'Continue · '+shortWhen():'Pick a day and time';
     } else if(B.step===2){
       const need=B.where==='mobile', f=B.f;
@@ -1205,7 +1223,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     if(t.dataset.k){ B.k=t.dataset.k; paint('same') }
     else if(t.dataset.a!=null){ const i=+t.dataset.a; B.adds.has(i)?B.adds.delete(i):B.adds.add(i); paint('same') }
     else if(t.dataset.w){ B.where=t.dataset.w; paint('same') }
-    else if(t.dataset.day!=null){ B.day=+t.dataset.day; if(B.time&&B.time!=='any'&&past(B.day,B.time)) B.time=null; paint('same') }
+    else if(t.dataset.day!=null){ B.day=+t.dataset.day; if(B.time&&B.time!=='any'&&!slotOpen(B.day,B.time)) B.time=null; paint('same') }
     else if(t.dataset.time){ B.time=t.dataset.time; paint('same') }
     else return;
     bkErr.textContent='';
@@ -1293,6 +1311,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
         address:B.where==='mobile'?v('address'):'',zip:custLoc?custLoc.zip:'',preferredTime:fullDay(B.day)+' · '+(B.time==='any'?'Any time':B.time),preferredDate:isoDay(B.day),preferredSlot:B.time,notes:v('notes')})});
       if(!r.ok){
         if(r.status===429){ bkGo.disabled=false; paint('same'); return bad('You’ve sent several requests in the last hour. Your detailers will be in touch soon.') }
+        if(r.status===409){ keepFields(); B.time=null; B.step=1; paint('back'); loadAv(d); bkErr.textContent='Sorry, that time was just booked or isn’t open anymore. Pick another time.'; return }
         if(r.status===401){ try{ sessionStorage.setItem('gleam-draft',JSON.stringify({id:d._id,k:B.k,adds:[...B.adds],where:B.where,date:days()[B.day].toDateString(),time:B.time,f:{customerName:v('customerName'),phone:v('phone'),email:v('email'),address:v('address'),notes:v('notes')}})) }catch(e){} location.assign('/login.html?returnTo='+encodeURIComponent('/?resume=1')); return; }
         throw new Error('book '+r.status);
       }

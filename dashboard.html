@@ -74,6 +74,21 @@
 .job .err:empty{display:none}
 .empty{margin-top:16px;color:var(--muted)}
 details.past{margin-top:12px}
+.hours{margin-top:16px;border:1px solid var(--line-strong);border-radius:12px;padding:18px;background:var(--surface)}
+.hours h3{margin-top:24px;font-size:17px;font-weight:600}
+.quick,.off,.offs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.quick button,.off button,.offs button,.grid button{min-height:40px;padding:0 14px;border-radius:9999px;border:1px solid var(--line-strong);background:none;color:var(--foreground);font:inherit;font-size:13px;cursor:pointer}
+.grid{margin-top:16px;display:flex;flex-direction:column;gap:10px}
+.grid .wd{display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:8px;align-items:start}
+.grid .wd b{font-size:14px;padding-top:10px}
+.grid .ts{display:flex;flex-wrap:wrap;gap:6px}
+.grid button{min-height:36px;padding:0 10px;font-variant-numeric:tabular-nums}
+.grid button[aria-pressed=true]{background:var(--foreground);border-color:var(--foreground);color:var(--background)}
+.off input{min-height:40px;padding:0 12px;border-radius:9999px;border:1px solid var(--line-strong);background:var(--background);color:var(--foreground);font:inherit;color-scheme:dark}
+[data-theme=light] .off input{color-scheme:light}
+.offs button::after{content:" ×";color:var(--muted)}
+.err{color:var(--accent);font-size:14px;margin-top:8px}
+.err:empty{display:none}
 details.past summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted)}
 .skel{color:var(--muted)}
 </style>
@@ -110,6 +125,22 @@ details.past summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
         <div class="stat" id="sUp" role="listitem"><b>0</b><span>Coming up</span></div>
         <div class="stat" id="sDone" role="listitem"><b>0</b><span>Done · 30 days</span></div>
       </div>
+      <section class="sec" aria-labelledby="hHours">
+        <h2 id="hHours">Your hours</h2>
+        <p class="sub" id="hoursSum">Loading…</p>
+        <div class="dash-actions" id="hoursBtns"><button type="button" class="ghost" id="hoursEdit">Set your hours</button></div>
+        <div class="hours" id="hoursEd" hidden>
+          <p class="sub">Tap the start times you can take each day. Customers only see these times, and once someone books a time it disappears for everyone else.</p>
+          <div class="quick"><button type="button" data-fill="weekdays">Weekdays 9:30–4:00</button><button type="button" data-fill="all">Every day, all times</button><button type="button" data-fill="none">Clear all</button></div>
+          <div class="grid" id="hoursGrid"></div>
+          <h3>Days off</h3>
+          <p class="sub">Vacation or a busy day? Block the whole day.</p>
+          <div class="off"><input type="date" id="offDate" aria-label="Day off"><button type="button" id="offAdd">Add day off</button></div>
+          <div class="offs" id="offList"></div>
+          <div class="dash-actions"><button type="button" class="pill" id="hoursSave">Save hours</button><button type="button" class="ghost" id="hoursCancel">Cancel</button></div>
+          <p class="err" id="hoursErr" role="alert"></p>
+        </div>
+      </section>
       <section class="sec" aria-labelledby="hNew">
         <h2 id="hNew">New requests</h2>
         <p class="sub">Call or text the customer to agree on the time, then tap Confirm. If you can’t make it, tap Decline and they’ll be told right away.</p>
@@ -212,6 +243,67 @@ function render(){
   const names = [...new Set(JOBS.map(j => j.listing).filter(Boolean))];
   $('dMeta').textContent = [names.join(', '), fresh.length + ' new', up.length + ' coming up'].filter(Boolean).join(' · ');
 }
+// ---------- your hours ----------
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+let SLOTS = [], HOURS = null, OFF = [], edH = null, edOff = [];
+const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const niceDate = iso => { const [y, m, d] = iso.split('-').map(Number); const x = new Date(y, m - 1, d); return DAYN[x.getDay()] + ', ' + MON[x.getMonth()] + ' ' + d; };
+function hoursSummary(){
+  if (!HOURS) return 'Not set: customers can pick any time, any day. Set your hours so they only see times you can actually do.';
+  const line = d => { const v = HOURS[d] || []; return v.length ? (v.length === 1 ? v[0] : v[0] + '–' + v[v.length - 1] + ' (' + v.length + ' times)') : 'off'; };
+  const out = []; let i = 1;                       // Monday first
+  const order = [1,2,3,4,5,6,0];
+  while (i <= 7) {
+    const a = order[i - 1], l = line(a); let j = i;
+    while (j < 7 && line(order[j]) === l) j++;
+    out.push((j > i ? WD[a] + '–' + WD[order[j - 1]] : WD[a]) + ': ' + l); i = j + 1;
+  }
+  return out.join(' · ') + (OFF.length ? ' · Days off: ' + OFF.map(niceDate).join(', ') : '');
+}
+function drawHours(){
+  $('hoursSum').textContent = hoursSummary();
+  $('hoursEdit').textContent = HOURS || OFF.length ? 'Edit hours' : 'Set your hours';
+}
+function drawEditor(){
+  $('hoursGrid').innerHTML = [1,2,3,4,5,6,0].map(d => '<div class="wd"><b>' + WD[d] + '</b><div class="ts" role="group" aria-label="' + WD[d] + '">' +
+    SLOTS.map(t => '<button type="button" data-wd="' + d + '" data-t="' + esc(t) + '" aria-pressed="' + (edH[d] || []).includes(t) + '">' + esc(t) + '</button>').join('') + '</div></div>').join('');
+  $('offList').innerHTML = edOff.map(x => '<button type="button" data-off="' + x + '" aria-label="Remove day off ' + niceDate(x) + '">' + niceDate(x) + '</button>').join('');
+  $('offDate').min = todayIso();
+}
+async function loadHours(){
+  try {
+    const r = await api('/api/availability?mine=1');
+    SLOTS = r.slots || []; HOURS = r.hours; OFF = r.daysOff || []; drawHours();
+  } catch (e) { $('hoursSum').textContent = 'Couldn’t load your hours. Tap Refresh to try again.'; }
+}
+$('hoursEdit').addEventListener('click', () => {
+  edH = {}; for (let d = 0; d < 7; d++) edH[d] = HOURS ? [...(HOURS[d] || [])] : [];
+  edOff = [...OFF]; drawEditor(); $('hoursEd').hidden = false; $('hoursBtns').hidden = true; $('hoursErr').textContent = '';
+});
+$('hoursCancel').addEventListener('click', () => { $('hoursEd').hidden = true; $('hoursBtns').hidden = false; });
+$('hoursEd').addEventListener('click', e => {
+  const t = e.target.closest('[data-t]');
+  if (t) { const d = +t.dataset.wd, v = edH[d] || (edH[d] = []), i = v.indexOf(t.dataset.t); i >= 0 ? v.splice(i, 1) : v.push(t.dataset.t); t.setAttribute('aria-pressed', String(i < 0)); return; }
+  const f = e.target.closest('[data-fill]');
+  if (f) { for (let d = 0; d < 7; d++) edH[d] = f.dataset.fill === 'all' ? [...SLOTS] : f.dataset.fill === 'weekdays' && d >= 1 && d <= 5 ? SLOTS.filter(s => ['9:30 AM','10:30 AM','12:00 PM','1:00 PM','2:30 PM','4:00 PM'].includes(s)) : []; drawEditor(); return; }
+  const o = e.target.closest('[data-off]');
+  if (o) { edOff = edOff.filter(x => x !== o.dataset.off); drawEditor(); }
+});
+$('offAdd').addEventListener('click', () => {
+  const v = $('offDate').value; if (!v || v < todayIso() || edOff.includes(v)) return;
+  edOff = [...edOff, v].sort(); $('offDate').value = ''; drawEditor();
+});
+$('hoursSave').addEventListener('click', async () => {
+  const btn = $('hoursSave'); btn.disabled = true; $('hoursErr').textContent = '';
+  try {
+    const any = Object.values(edH).some(v => v.length);
+    const r = await api('/api/availability', { method: 'POST', body: { hours: any ? edH : null, daysOff: edOff } });
+    HOURS = r.hours; OFF = r.daysOff || []; drawHours();
+    $('hoursEd').hidden = true; $('hoursBtns').hidden = false;
+  } catch (e) { $('hoursErr').textContent = 'Your hours didn’t save. Check your connection and try again.'; }
+  finally { btn.disabled = false; }
+});
+
 let busy = false;
 async function load(){
   if (busy || document.querySelector('.job button[disabled]')) return; busy = true;
@@ -221,6 +313,7 @@ async function load(){
     if (!r.detailer) { $('dNot').hidden = false; $('dMain').hidden = true; return; }
     $('dNot').hidden = true; $('dMain').hidden = false;
     JOBS = r.items || []; render();
+    if (!SLOTS.length) loadHours();
   } catch (e) {
     $('dLoading').hidden = false; $('dLoading').textContent = 'We couldn’t load your bookings. Check your connection and tap Refresh.';
   } finally { busy = false; }

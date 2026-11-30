@@ -2,6 +2,7 @@
 // so nothing the customer's browser sends can change it.
 import { handle, memberFrom, sameOrigin, json, clip, LINK, isEmail, isId, getItem, insertItem, recentCount } from '../lib/wix.mjs';
 import { bookingAlerts } from '../lib/alerts.mjs';
+import { SLOTS, openAt, takenSlots } from '../lib/slots.mjs';
 import { stripeOn, publishableKey } from '../lib/stripe.mjs';
 import { payAccountFor, customerFor, startCardSetup } from '../lib/payments.mjs';
 
@@ -29,7 +30,7 @@ export default handle(async (req, ctx) => {
   const preferredDate = /^\d{4}-\d{2}-\d{2}$/.test(String(b.preferredDate || '')) ? String(b.preferredDate) : '';
   const daysAway = preferredDate ? (Date.parse(preferredDate + 'T12:00:00Z') - Date.now()) / 864e5 : 0;
   if (preferredDate && !(daysAway > -2 && daysAway < 60)) return json(400, { error: 'date' });
-  const preferredSlot = /^(any|\d{1,2}:\d{2} (AM|PM))$/.test(String(b.preferredSlot || '')) ? String(b.preferredSlot) : '';
+  const preferredSlot = b.preferredSlot === 'any' || SLOTS.includes(b.preferredSlot) ? b.preferredSlot : '';
   const digits = phone.replace(/\D/g, '');
   if (customerName.length < 2 || LINK.test(customerName)) return json(400, { error: 'name' });
   if (digits.length < 10 || digits.length > 15) return json(400, { error: 'phone' });
@@ -59,6 +60,13 @@ export default handle(async (req, ctx) => {
   const serviceFee = r2(subtotal * FEE_RATE), total = r2(subtotal + serviceFee);
 
   if (await recentCount('BookingRequests', member.id, 3600_000, MAX_PER_HOUR) >= MAX_PER_HOUR) return json(429, { error: 'too_many' });
+
+  // The detailer's hours: refuse a closed day or time, and a slot someone else already has.
+  if (preferredDate && preferredSlot) {
+    if (!openAt(d, preferredDate, preferredSlot)) return json(409, { error: 'slot_closed' });
+    if (preferredSlot !== 'any' && (await takenSlots(detailerId, preferredDate, preferredDate)).includes(preferredDate + '|' + preferredSlot))
+      return json(409, { error: 'slot_taken' });
+  }
 
   // Detailers who finished payout setup get paid through Gleam: the customer saves a card first, and
   // the detailer is only alerted once it's saved (see /api/payments). Everyone else: as before.
