@@ -25,6 +25,11 @@ export default handle(async (req, ctx) => {
   const customerName = clip(b.customerName, 80), phone = clip(b.phone, 30), email = clip(b.email, 120);
   const address = clip(b.address, 150), zip = clip(b.zip, 5), preferredTime = clip(b.preferredTime, 80), notes = clip(b.notes, 500);
   const serviceType = b.serviceType === 'shop' ? 'shop' : 'mobile';
+  // The day and time picked, as data the detailer page can sort by (the label above is for people).
+  const preferredDate = /^\d{4}-\d{2}-\d{2}$/.test(String(b.preferredDate || '')) ? String(b.preferredDate) : '';
+  const daysAway = preferredDate ? (Date.parse(preferredDate + 'T12:00:00Z') - Date.now()) / 864e5 : 0;
+  if (preferredDate && !(daysAway > -2 && daysAway < 60)) return json(400, { error: 'date' });
+  const preferredSlot = /^(any|\d{1,2}:\d{2} (AM|PM))$/.test(String(b.preferredSlot || '')) ? String(b.preferredSlot) : '';
   const digits = phone.replace(/\D/g, '');
   if (customerName.length < 2 || LINK.test(customerName)) return json(400, { error: 'name' });
   if (digits.length < 10 || digits.length > 15) return json(400, { error: 'phone' });
@@ -59,7 +64,7 @@ export default handle(async (req, ctx) => {
   // the detailer is only alerted once it's saved (see /api/payments). Everyone else: as before.
   const payAccount = stripeOn() ? await payAccountFor(d) : '';
   const v = {
-    customerName, phone, email, address: serviceType === 'mobile' ? address : '', zip, preferredTime, notes,
+    customerName, phone, email, address: serviceType === 'mobile' ? address : '', zip, preferredTime, preferredDate, preferredSlot, notes,
     serviceType, ...(serviceType === 'shop' ? { shopName: String(d.shopName || ''), shopAddress } : {}),
     package: NAMES[pkg], detailerId, detailerName: String(d.name || ''),
     price: base, addons: picked.map(a => a.name + ' ' + money(+a.price)).join(' · '),

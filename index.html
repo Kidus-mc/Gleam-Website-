@@ -1114,6 +1114,9 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
   const toMin=t=>{ const m=t.match(/(\d+):(\d+) (AM|PM)/); let h=+m[1]%12; if(m[3]==='PM') h+=12; return h*60+(+m[2]) };
   const past=(day,t)=>{ if(day!==0) return false; const n=new Date(); return toMin(t)<=n.getHours()*60+n.getMinutes()+60 };
   const dayLabel=i=>{ const d=days()[i]; return (i===0?'Today':i===1?'Tomorrow':DAYN[d.getDay()])+', '+MON[d.getMonth()]+' '+d.getDate() };
+  // what gets saved: the real date ("Today" would be wrong by the time the detailer reads it)
+  const fullDay=i=>{ const d=days()[i]; return DAYN[d.getDay()]+', '+MON[d.getMonth()]+' '+d.getDate() };
+  const isoDay=i=>{ const d=days()[i]; return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0') };
   const shortWhen=()=>B.day==null?'':(B.day===0?'Today':B.day===1?'Tomorrow':DAYN[days()[B.day].getDay()])+(B.time?' '+(B.time==='any'?'any time':B.time):'');
   const bkTotal=()=>{ const A=adds(B.d); return (B.k&&B.k!=='addons'?(priceOf(B.d,B.k)||0):0)+[...B.adds].reduce((s,i)=>s+(A[i]?A[i].price:0),0) };
   function openBook(d,k){
@@ -1287,7 +1290,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
       // Gleam's server works out the real price from the detailer's listing and saves the request.
       const r=await fetch('/api/book',{method:'POST',headers:{'Content-Type':'application/json',Authorization:await loginToken()},body:JSON.stringify({
         package:B.k,detailerId:d._id,addons:[...B.adds],serviceType:B.where,customerName:v('customerName'),phone:v('phone'),email:v('email'),
-        address:B.where==='mobile'?v('address'):'',zip:custLoc?custLoc.zip:'',preferredTime:dayLabel(B.day)+' · '+(B.time==='any'?'Any time':B.time),notes:v('notes')})});
+        address:B.where==='mobile'?v('address'):'',zip:custLoc?custLoc.zip:'',preferredTime:fullDay(B.day)+' · '+(B.time==='any'?'Any time':B.time),preferredDate:isoDay(B.day),preferredSlot:B.time,notes:v('notes')})});
       if(!r.ok){
         if(r.status===429){ bkGo.disabled=false; paint('same'); return bad('You’ve sent several requests in the last hour. Your detailers will be in touch soon.') }
         if(r.status===401){ try{ sessionStorage.setItem('gleam-draft',JSON.stringify({id:d._id,k:B.k,adds:[...B.adds],where:B.where,date:days()[B.day].toDateString(),time:B.time,f:{customerName:v('customerName'),phone:v('phone'),email:v('email'),address:v('address'),notes:v('notes')}})) }catch(e){} location.assign('/login.html?returnTo='+encodeURIComponent('/?resume=1')); return; }

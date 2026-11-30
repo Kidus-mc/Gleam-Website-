@@ -27,8 +27,8 @@ export default handle(async (req, ctx) => {
       const v = x.data || {};
       const viaGleam = !!v.paymentStatus && v.paymentStatus !== 'in_person';
       return { _id: x.id, _createdDate: v._createdDate, listing: v.detailerName, package: v.package, addons: v.addons, total: v.total,
-        preferredTime: v.preferredTime, status: v.status || 'new', serviceType: v.serviceType || 'mobile',
-        customerName: v.customerName, phone: v.phone, email: v.email, address: v.address, zip: v.zip, notes: v.notes, shopName: v.shopName,
+        preferredTime: v.preferredTime, preferredDate: v.preferredDate || '', preferredSlot: v.preferredSlot || '', status: v.status || 'new', serviceType: v.serviceType || 'mobile',
+        customerName: v.customerName, phone: v.phone, email: v.email, address: v.address, zip: v.zip, notes: v.notes, shopName: v.shopName, shopAddress: v.shopAddress || '', statusChangedAt: v.statusChangedAt || '',
         payment: viaGleam ? v.paymentStatus : 'in_person', tip: v.tip || 0,
         youGet: viaGleam ? r2((Number(v.total) || 0) * (1 - FEE_RATE) + (Number(v.tip) || 0)) : null };
     });

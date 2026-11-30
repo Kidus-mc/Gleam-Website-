@@ -37,4 +37,4 @@ export default async (request, context) => {
   return out;
 };
 
-export const config = { path: ['/account', '/account.html', '/admin', '/admin.html'] };
+export const config = { path: ['/account', '/account.html', '/admin', '/admin.html', '/dashboard', '/dashboard.html'] };
