@@ -99,6 +99,9 @@
 .tips button[aria-pressed="true"]{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
 .payouts{display:flex;flex-direction:column;gap:8px;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
 .payouts .row,.pay .row{display:flex;gap:8px;flex-wrap:wrap}
+.jobphs{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px;grid-column:1/-1}
+.jobphs li{aspect-ratio:1;border-radius:10px;overflow:hidden;border:1px solid var(--line-strong)}
+.jobphs img{width:100%;height:100%;object-fit:cover;display:block}
 </style>
 </head>
 <body>
@@ -203,6 +206,7 @@ function renderBookings(list){
       '<span class="s">' + bits + '</span>' + statusLine +
       (b.status === 'completed' && b.detailerId ? '<span class="s"><a href="' + againUrl(b) + '">Book ' + esc(String(b.detailerName || 'them').split(/\s+/)[0]) + ' again</a></span>' : '') +
       (b.serviceType === 'shop' && b.shopAddress ? '<span class="s">At the shop: ' + esc([b.shopName, b.shopAddress].filter(Boolean).join(', ')) + ' · <a href="' + dirUrl(b) + '" target="_blank" rel="noopener">Directions</a></span>' : '') +
+      (Array.isArray(b.donePhotos) && b.donePhotos.length ? '<span class="s">Photos from ' + esc(String(b.detailerName || 'your detailer').split(/\s+/)[0]) + '</span><ul class="jobphs">' + b.donePhotos.filter(u => /^https:\/\/static\.wixstatic\.com\//.test(u)).map((u, i) => '<li><a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="Photo of your finished car ' + (i + 1) + '" loading="lazy"></a></li>').join('') + '</ul>' : '') +
       payBlock(b) + '</li>';
   }).join('') + '</ul>';
 }

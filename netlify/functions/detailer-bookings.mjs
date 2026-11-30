@@ -12,6 +12,9 @@ const sent = v => v.paymentStatus !== 'awaiting_card';
 
 const ACTIONS = { confirm: 'confirmed', decline: 'declined', done: 'completed' };
 const ALLOWED = { confirm: ['new'], decline: ['new', 'confirmed'], done: ['confirmed'] };
+// Mark done needs 1–6 photos of the finished job, uploaded to Gleam's Wix media first.
+const MAX_PHOTOS = 6;
+const photoUrl = u => typeof u === 'string' && u.length < 400 && /^https:\/\/static\.wixstatic\.com\/media\/[\w.~%-]+$/.test(u);
 
 export default handle(async (req, ctx) => {
   sameOrigin(req);
@@ -28,7 +31,7 @@ export default handle(async (req, ctx) => {
       const viaGleam = !!v.paymentStatus && v.paymentStatus !== 'in_person';
       return { _id: x.id, _createdDate: v._createdDate, listing: v.detailerName, package: v.package, addons: v.addons, total: v.total,
         preferredTime: v.preferredTime, preferredDate: v.preferredDate || '', preferredSlot: v.preferredSlot || '', status: v.status || 'new', serviceType: v.serviceType || 'mobile',
-        customerName: v.customerName, phone: v.phone, email: v.email, address: v.address, zip: v.zip, notes: v.notes, shopName: v.shopName, shopAddress: v.shopAddress || '', statusChangedAt: v.statusChangedAt || '',
+        customerName: v.customerName, phone: v.phone, email: v.email, address: v.address, zip: v.zip, notes: v.notes, shopName: v.shopName, shopAddress: v.shopAddress || '', statusChangedAt: v.statusChangedAt || '', donePhotos: Array.isArray(v.donePhotos) ? v.donePhotos : [],
         payment: viaGleam ? v.paymentStatus : 'in_person', tip: v.tip || 0,
         youGet: viaGleam ? r2((Number(v.total) || 0) * (1 - FEE_RATE) + (Number(v.tip) || 0)) : null };
     });
@@ -47,16 +50,27 @@ export default handle(async (req, ctx) => {
   const from = v.status || 'new';
   if (!ALLOWED[action].includes(from)) return json(409, { error: 'already_' + from, status: from });
 
+  let photos = [];
+  if (action === 'done') {
+    photos = [...new Set(Array.isArray(b.photos) ? b.photos : [])];
+    if (!photos.length || photos.length > MAX_PHOTOS || !photos.every(photoUrl)) return json(400, { error: 'photos' });
+  }
   const status = ACTIONS[action];
-  const nv = { ...v, status, statusChangedAt: new Date().toISOString() };
+  const nv = { ...v, status, statusChangedAt: new Date().toISOString(), ...(photos.length ? { donePhotos: photos } : {}) };
   // Paid through Gleam: the customer gets 24 hours to add a tip; after that the card is charged without one.
   const charge = status === 'completed' && v.paymentStatus === 'card_saved';
   if (charge) nv.chargeDueAt = new Date(Date.now() + CHARGE_AFTER_MS).toISOString();
   await replaceItem('BookingRequests', id, nv);
   if (charge) {
     const who = String(v.detailerName || 'Your detailer'), head = who + ' finished your detail';
-    const line = 'Add a tip and pay in your Gleam account. If you don’t, your card is charged ' + money(Number(v.total) || 0) + ' tomorrow, with no tip.';
+    const line = 'See photos of your car, add a tip and pay in your Gleam account. If you don’t pay, your card is charged ' + money(Number(v.total) || 0) + ' tomorrow, with no tip.';
     await quietly(ctx, [sendEmail(v.email, head, [head, '', line]), sendText(v.phone, 'Gleam: ' + head + '. ' + line + ' allgleam.netlify.app/account.html')]);
+  }
+
+  else if (status === 'completed') {
+    const who = String(v.detailerName || 'Your detailer'), head = who + ' finished your detail';
+    const line = 'See photos of your car in your Gleam account: allgleam.netlify.app/account.html';
+    await quietly(ctx, [sendEmail(v.email, head, [head, '', line]), sendText(v.phone, 'Gleam: ' + head + '. ' + line)]);
   }
 
   // Let the customer know.
@@ -68,7 +82,7 @@ export default handle(async (req, ctx) => {
       : 'They declined ' + v.package + ' for ' + when + '. You weren’t charged' + (v.paymentStatus === 'card_saved' ? ' and won’t be' : '') + '. Pick another detailer on Gleam.';
     await quietly(ctx, [sendEmail(v.email, head, [head, '', line]), sendText(v.phone, 'Gleam: ' + head + '. ' + line)]);
   }
-  return json(200, { ok: true, status });
+  return json(200, { ok: true, status, ...(photos.length ? { donePhotos: photos } : {}) });
 });
 
 export const config = { path: '/api/detailer-bookings' };

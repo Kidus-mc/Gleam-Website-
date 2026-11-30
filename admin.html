@@ -214,6 +214,7 @@ function paint(){
         '<span class="s"><span class="tag ' + esc(st) + '">' + esc(st) + '</span> · ' + esc(b.preferredTime || 'Flexible') + ' · sent ' + when(b) + '</span>' +
         '<span class="s">' + esc(b.customerName) + ' · ' + (t ? '<a href="tel:' + t + '">' + esc(b.phone) + '</a>' : esc(b.phone)) + (b.email ? ' · ' + esc(b.email) : '') + '</span>' +
         '<span class="s">' + (b.serviceType === 'shop' ? 'At ' + esc(b.shopName || 'the shop') : esc([b.address, b.zip].filter(Boolean).join(' '))) + (b.notes ? ' · “' + esc(b.notes) + '”' : '') + '</span>' +
+        (Array.isArray(b.donePhotos) && b.donePhotos.length ? '<span class="s">Job photos: ' + b.donePhotos.map((u, i) => '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + (i + 1) + '</a>').join(' · ') + '</span>' : '') +
         '<div class="row"><label class="s" style="grid-column:auto">Status </label><select data-bs="' + esc(b._id) + '" aria-label="Booking status">' + ['new','confirmed','declined','completed','cancelled'].map(s => '<option' + (s === st ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div><p class="err" role="alert"></p></li>'; }).join('') + '</ul>'
       : '<p class="empty">' + (q ? 'Nothing matches.' : 'No bookings yet.') + '</p>');
   } else if (tab === 'apps') {
