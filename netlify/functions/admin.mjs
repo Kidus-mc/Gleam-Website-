@@ -1,6 +1,7 @@
 // Gleam's owner page: every booking, detailer applications to approve, and live listings.
 // Only people in the admin-only "TeamRoles" list (owner, co-owner) get past the first check.
 import { handle, memberFrom, sameOrigin, json, teamRole, isId, queryItems, getItem, insertItem, replaceItem, removeItem } from '../lib/wix.mjs';
+import { sendEmail, adminEmail } from '../lib/notify.mjs';
 
 // Fields copied from an application to the public listing. Contact details (email, phone, home address) never are.
 const PUBLIC = ['name', 'about', 'city', 'state', 'zip', 'radiusMiles', 'priceExterior', 'priceInterior', 'priceFull', 'priceAddons',
@@ -26,6 +27,13 @@ export default handle(async req => {
   }
   if (req.method !== 'POST') return json(405, { error: 'method' });
   const b = await req.json().catch(() => ({}));
+  // Owner page "Send test email": checks the email settings by sending to ADMIN_EMAIL only.
+  if (b.action === 'test_email') {
+    const to = adminEmail();
+    if (!to) return json(200, { result: 'no_admin_email' });
+    const result = await sendEmail(to, 'Gleam test email', ['This is a test from your Gleam owner page.', '', 'If you can read this, booking emails are working.']);
+    return json(200, { result, to });
+  }
   const id = String(b.id || '');
   if (!isId(id)) return json(400, { error: 'id' });
 

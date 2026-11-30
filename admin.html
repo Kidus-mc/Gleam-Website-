@@ -137,7 +137,7 @@
     </section>
     <section id="aYes" hidden>
       <div class="adm-top">
-        <div><p class="eyebrow" id="aRole">Gleam team</p><h1 id="aHello">Owner</h1><p class="acct-meta" id="aTeam"></p></div>
+        <div><p class="eyebrow" id="aRole">Gleam team</p><h1 id="aHello">Owner</h1><p class="acct-meta" id="aTeam"></p><p class="acct-meta"><button type="button" id="aTest">Send test email</button> <span id="aTestMsg" role="status"></span></p></div>
         <a class="pill" href="/account.html">My account</a>
       </div>
       <div class="stats" id="aStats"></div>
@@ -211,6 +211,17 @@ async function act(btn, body, done){
   try { await api('/api/admin', { method: 'POST', body }); await load(); if (done) done(); }
   catch (e) { li.querySelectorAll('button,select').forEach(x => x.disabled = false); err.textContent = 'That didn’t go through. Refresh and try again.'; }
 }
+$('aTest').addEventListener('click', async () => {
+  const btn = $('aTest'), msg = $('aTestMsg'); btn.disabled = true; msg.textContent = 'Sending…';
+  try {
+    const r = await api('/api/admin', { method: 'POST', body: { action: 'test_email' } });
+    msg.textContent = r.result === 'sent' ? 'Sent to ' + r.to + '. Check your inbox (and spam).'
+      : r.result === 'skipped' ? 'Email isn’t set up yet: RESEND_API_KEY is missing in Netlify.'
+      : r.result === 'no_admin_email' ? 'Add ADMIN_EMAIL in Netlify so Gleam knows where to send it.'
+      : 'Resend refused it. Check the key in Netlify, or that the address is the one your Resend account uses.';
+  } catch (e) { msg.textContent = 'That didn’t go through. Refresh and try again.'; }
+  finally { btn.disabled = false; }
+});
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; paint(); return; }
   const a = e.target.closest('[data-ap]'); if (a) return act(a, { action: 'approve', id: a.dataset.ap });
