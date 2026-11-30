@@ -218,6 +218,7 @@ $('aTest').addEventListener('click', async () => {
     msg.textContent = r.result === 'sent' ? 'Sent to ' + r.to + '. Check your inbox (and spam).'
       : r.result === 'skipped' ? 'Email isn’t set up yet: RESEND_API_KEY is missing in Netlify.'
       : r.result === 'no_admin_email' ? 'Add ADMIN_EMAIL in Netlify so Gleam knows where to send it.'
+      : r.result === 'error' ? 'The key in Netlify looks wrong (' + (r.key ? r.key.inside + ', ' + r.key.length + ' characters' + (r.key.startsRe ? '' : ', doesn’t start with re_') : '') + '). Paste it again.'
       : 'Resend refused it. Check the key in Netlify, or that the address is the one your Resend account uses.';
   } catch (e) { msg.textContent = 'That didn’t go through. Refresh and try again.'; }
   finally { btn.disabled = false; }

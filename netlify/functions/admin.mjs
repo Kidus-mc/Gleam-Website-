@@ -31,8 +31,13 @@ export default handle(async req => {
   if (b.action === 'test_email') {
     const to = adminEmail();
     if (!to) return json(200, { result: 'no_admin_email' });
-    const result = await sendEmail(to, 'Gleam test email', ['This is a test from your Gleam owner page.', '', 'If you can read this, booking emails are working.']);
-    return json(200, { result, to });
+    // Never echoes the key; only says what shape it has, so a bad paste is easy to spot.
+    const k = process.env.RESEND_API_KEY || '';
+    const key = { length: k.length, startsRe: k.trim().startsWith('re_'), inside: /\s/.test(k.trim()) ? 'space or line break inside' : /[^\x21-\x7e]/.test(k) ? 'unusual characters' : 'ok' };
+    try {
+      const result = await sendEmail(to, 'Gleam test email', ['This is a test from your Gleam owner page.', '', 'If you can read this, booking emails are working.']);
+      return json(200, { result, to, key });
+    } catch (e) { return json(200, { result: 'error', to, key, error: e && e.name }); }
   }
   const id = String(b.id || '');
   if (!isId(id)) return json(400, { error: 'id' });
