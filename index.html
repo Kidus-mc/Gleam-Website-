@@ -414,6 +414,8 @@ html.js .hero-car.play .spark{transform:scale(1)}
 .bk-sum span{color:var(--muted)}
 .bk-sum p:last-child span{color:var(--foreground)}
 .bk-legal{font-size:0.75rem;color:var(--muted)}
+.bk-card{min-height:12rem;margin:0.5rem 0 1rem}
+.bk-card .bk-note a{color:var(--foreground);text-decoration:underline}
 .bk-legal a{color:var(--foreground);text-decoration:underline;text-underline-offset:2px}
 .bk-foot{padding:0.75rem 1.25rem calc(1rem + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--background)}
 .bk-err{color:var(--accent-2);font-size:0.875rem;margin-bottom:0.5rem}
@@ -619,7 +621,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
         <li><span class="num">01</span><div><h3>Pick your detail</h3><p>Drop your location and choose the type of detail you want, now or for later.</p></div></li>
         <li><span class="num">02</span><div><h3>Choose your detailer</h3><p>See every detailer nearby who offers that detail, each with their own price. Pick the one that fits.</p></div></li>
         <li><span class="num">03</span><div><h3>They come to you</h3><p>Your detailer calls or texts to confirm the time, then works in your driveway, office lot or curb while you get on with your day. Some also have a shop you can drive to.</p></div></li>
-        <li><span class="num">04</span><div><h3>Drive away gleaming</h3><p>Nothing is charged when you book. You pay your detailer once the job is done.</p></div></li>
+        <li><span class="num">04</span><div><h3>Drive away gleaming</h3><p>Nothing is charged when you book. Pay once the job is done: by card on Gleam, with an optional tip, or directly to your detailer.</p></div></li>
       </ol>
     </div>
   </section>
@@ -686,7 +688,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
       <li><h3>The price, before you book</h3><p>Every detailer lists their own price for each package. You see it, and every add-on, before you send a request.</p></li>
       <li><h3>Your driveway or their shop</h3><p>Most detailers come to your home or office. Some also have a shop you can drive to. You choose.</p></li>
       <li><h3>Detailers we've checked</h3><p>Detailers apply with photos of their work, and Gleam reviews every application before anyone is listed.</p></li>
-      <li><h3>Nothing charged to book</h3><p>Sending a request is free. You pay your detailer once the job is done.</p></li>
+      <li><h3>Nothing charged to book</h3><p>Sending a request is free. You pay only once the job is done, by card on Gleam or directly to your detailer.</p></li>
     </ul>
   </section>
 
@@ -1128,6 +1130,10 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     if(lenis&&!document.body.classList.contains('drawer-open')) lenis.start();
     if(bkLast&&bkLast.focus) bkLast.focus({preventScroll:true});
   }
+  function bookingSent(){
+    sent[B.d._id+'|'+B.k]=String(B.f.phone||'').trim(); sentWhere[B.d._id+'|'+B.k]=B.where;
+    if(document.body.classList.contains('drawer-open')) render();
+  }
   function keepFields(){ if(!B) return; bkBody.querySelectorAll('[data-f]').forEach(i=>B.f[i.dataset.f]=i.value) }
   const opt=(attrs,checked,main,sub,price,sq)=>'<button type="button" class="bk-opt'+(sq?' sq':'')+'" role="'+(sq?'checkbox':'radio')+'" aria-checked="'+checked+'" '+attrs+'><span><b>'+main+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span>'+(price!=null?'<span class="p">'+price+'</span>':'')+'<span class="ck">'+CHECK+'</span></button>';
   function paint(dir){
@@ -1136,7 +1142,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     const d=B.d, A=adds(d), cls='bk-step'+(dir==='back'?' back':'');
     bkDots.forEach((x,i)=>x.classList.toggle('on',i===Math.min(B.step,2)));
     bkFoot.hidden=B.step===3; bkBack.style.visibility=B.step===3?'hidden':'visible';
-    bkBack.setAttribute('aria-label',B.step===0?'Close booking':'Back');
+    bkBack.setAttribute('aria-label',B.step===0||B.step===4?'Close booking':'Back');
     const where=[d.city,d.state].filter(Boolean).join(', '), c=covers(d);
     const modes=(offersMobile(d)?'Comes to you':'')+(offersMobile(d)&&offersShop(d)?' · ':'')+(offersShop(d)?'Shop'+(d.shopName?': '+d.shopName:''):'');
     let h='';
@@ -1169,17 +1175,25 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
         '<label class="hp" aria-hidden="true">Leave this empty<input data-f="website" tabindex="-1" autocomplete="off"></label>'+
         '<div class="bk-sum"><p><span>'+(B.k==='addons'?'Add-ons':PKG[B.k])+'</span><b>'+(B.k==='addons'?'':fmt(priceOf(d,B.k)))+'</b></p>'+[...B.adds].map(i=>'<p><span>'+esc(A[i].name)+'</span><b>+'+fmt(A[i].price)+'</b></p>').join('')+'<p><span>When</span><b>'+esc(dayLabel(B.day))+' · '+(B.time==='any'?'Any time':B.time)+'</b></p><p><span>Total</span><b>'+fmt(bkTotal())+'</b></p></div>'+
         (signedIn()?'':'<p class="bk-note" style="margin:0 0 0.75rem">Next you’ll log in or create a free account (Google works too). You’ll come right back here with everything filled in.</p>')+
-        '<p class="bk-legal">No charge now. By sending a request you agree to our <a href="/terms.html" target="_blank" rel="noopener">Terms</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p></div>';
-      bkGo.disabled=false; bkGo.textContent=(signedIn()?'Request · ':'Log in to request · ')+shortWhen()+' · '+fmt(bkTotal());
+        '<p class="bk-legal">'+(d.payoutsReady?'Next you’ll add a card. It’s only charged after the job is done, when you can also add a tip. ':'No charge now. ')+'By sending a request you agree to our <a href="/terms.html" target="_blank" rel="noopener">Terms</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p></div>';
+      bkGo.disabled=false; bkGo.textContent=(signedIn()?(d.payoutsReady?'Continue to card · ':'Request · '):'Log in to request · ')+shortWhen()+' · '+fmt(bkTotal());
+    } else if(B.step===4){
+      // paid through Gleam: save a card now, charged only after the detailer marks the job done
+      h='<div class="'+cls+'"><p class="bk-eye">'+esc(d.name)+' · '+esc(shortWhen())+'</p><h2 class="bk-title" id="bkTitle" tabindex="-1">Add a card</h2>'+
+        '<p class="bk-sub">You won’t be charged now. After '+esc(firstName(d.name))+' finishes, you can add a tip, then your card is charged '+fmt(bkTotal())+' plus any tip.</p>'+
+        '<div class="bk-card" id="bkCard"><p class="bk-note">Loading secure card form…</p></div>'+
+        '<p class="bk-legal">Payments are handled by Stripe. Gleam never sees your card number.</p></div>';
+      bkGo.disabled=true; bkGo.textContent='Save card · send request';
     } else {
       const shop=B.where==='shop';
       h='<div class="bk-done"><span class="bk-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>'+
         '<h2 class="bk-title" id="bkTitle" tabindex="-1">Request sent</h2><p>'+esc(d.name)+' · '+(B.k==='addons'?'Add-ons':PKG[B.k])+' · '+esc(dayLabel(B.day))+(B.time==='any'?'':', '+B.time)+'</p>'+
-        '<p style="margin-top:0.75rem">'+esc(firstName(d.name))+' or the Gleam team will text or call '+esc(B.f.phone)+' to confirm. No charge until it’s done.</p>'+
+        '<p style="margin-top:0.75rem">'+esc(firstName(d.name))+' or the Gleam team will text or call '+esc(B.f.phone)+' to confirm. '+(B.pay?'Your card is charged after the job is done, and you can add a tip then.':'No charge until it’s done.')+'</p>'+
         (shop&&offersShop(d)?mapBlock(d):'')+
         '<button type="button" class="bk-go" data-bk-close style="margin-top:2rem;max-width:20rem">Done</button></div>';
     }
     bkBody.innerHTML=h;
+    if(B.step===4) mountBkCard();
     const dz2=bkBody.querySelector('.bk-days'); if(dz2) dz2.scrollLeft=keepX;
     bkBody.scrollTop=keepY;
   }
@@ -1197,6 +1211,26 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     const f=bkBody.querySelector('[data-'+(t.dataset.k?'k="'+t.dataset.k:t.dataset.a!=null?'a="'+t.dataset.a:t.dataset.w?'w="'+t.dataset.w:t.dataset.day!=null?'day="'+t.dataset.day:'time="'+t.dataset.time)+'"]'); if(f) f.focus({preventScroll:true});
   });
   bk.addEventListener('click',e=>{ if(e.target.closest('[data-bk-close]')) closeBook() });
+  async function mountBkCard(){
+    const box=document.getElementById('bkCard'), mine=B;
+    try{
+      const pay=await import('/js/gleam-pay.js');
+      const c=await pay.mountCard(box,B.pay.publishableKey,B.pay.clientSecret);
+      if(B!==mine||B.step!==4) return;
+      const n=box.querySelector('.bk-note'); if(n) n.remove();
+      B.card=c; bkGo.disabled=false;
+    }catch(e){ box.innerHTML='<p class="bk-note">The card form didn’t load. Your request is saved: finish it from <a href="/account.html">your account</a>.</p>' }
+  }
+  async function saveBkCard(){
+    bkGo.disabled=true; bkGo.textContent='Saving…'; bkErr.textContent='';
+    const msg=await B.card.save();
+    if(msg){ bkGo.disabled=false; bkGo.textContent='Save card · send request'; bkErr.textContent=msg; return }
+    try{
+      const r=await fetch('/api/payments',{method:'POST',headers:{'Content-Type':'application/json',Authorization:await loginToken()},body:JSON.stringify({action:'card_saved',bookingId:B.pay.bookingId})});
+      if(!r.ok&&r.status!==409) throw new Error('pay '+r.status);
+    }catch(e){ /* Stripe also tells Gleam when the card is saved, so the request still goes through */ }
+    bookingSent(); B.step=3; paint(); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30);
+  }
   // back from logging in: reopen their request on the last step, filled in
   (function resumeDraft(){
     if(!/[?&]resume=1/.test(location.search)) return;
@@ -1229,9 +1263,10 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     })();
   })();
   bkBody.addEventListener('input',e=>{ if(e.target.getAttribute('aria-invalid')){ e.target.removeAttribute('aria-invalid'); bkErr.textContent='' } });
-  bkBack.addEventListener('click',()=>{ if(B.step===0) return closeBook(); keepFields(); B.step--; bkErr.textContent=''; paint('back'); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30) });
+  bkBack.addEventListener('click',()=>{ if(B.step===0||B.step===4) return closeBook(); keepFields(); B.step--; bkErr.textContent=''; paint('back'); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30) });
   bkGo.addEventListener('click',async()=>{
     if(bkGo.disabled) return;
+    if(B.step===4) return saveBkCard();
     if(B.step<2){ B.step++; bkErr.textContent=''; paint(); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30); return }
     keepFields();
     const d=B.d, f=B.f, LINK=/(https?:\/\/|www\.)/i, digits=String(f.phone||'').replace(/\D/g,'');
@@ -1259,10 +1294,10 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
         throw new Error('book '+r.status);
       }
       log.push(Date.now()); try{ localStorage.setItem(RL,JSON.stringify(log)) }catch(e){}
-      sent[d._id+'|'+B.k]=v('phone'); sentWhere[d._id+'|'+B.k]=B.where;
       if(B.where==='mobile'&&custLoc&&(v('address')!==GP.address||custLoc.zip!==GP.zip)) saveProfile(custLoc.zip,v('address')).catch(()=>{});
-      B.step=3; paint(); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30);
-      if(document.body.classList.contains('drawer-open')) render();
+      const res=await r.json().catch(()=>({}));
+      if(res.pay&&res.pay.clientSecret){ B.pay=res.pay; B.step=4; paint(); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30); return }
+      bookingSent(); B.step=3; paint(); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30);
     }catch(x){ bkGo.disabled=false; bkGo.textContent='Request · '+shortWhen()+' · '+fmt(bkTotal()); bkErr.textContent='Your request didn’t go through. Check your connection and try again.' }
   });
   // keep keyboard focus inside the sheet

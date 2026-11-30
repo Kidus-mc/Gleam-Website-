@@ -80,12 +80,25 @@
 .job .row{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .job button,.job .call{min-height:44px;padding:0 18px;border-radius:9999px;font:inherit;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.12em;cursor:pointer;border:1px solid var(--line-strong);background:none;color:var(--foreground);display:inline-flex;align-items:center;text-decoration:none}
 .job .yes{background:var(--accent);border-color:var(--accent);color:var(--background)}
+.pay,.pay-msg{grid-column:1/-1}
+.pay .row button,.payouts .row button{min-height:44px;padding:0 18px;border-radius:9999px;font:inherit;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:0.12em;cursor:pointer;border:1px solid var(--line-strong);background:none;color:var(--foreground)}
+.pay .row .yes,.payouts .row .yes{background:var(--accent);border-color:var(--accent);color:var(--background)}
+.pay button:disabled,.payouts button:disabled{opacity:0.5;cursor:progress}
 .job button[disabled]{opacity:0.5;cursor:progress}
 .job .err{grid-column:1/-1;color:var(--accent);font-size:14px}
 .job .err:empty{display:none}
 .tabs-mini{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 .tabs-mini button{min-height:36px;padding:0 14px;border-radius:9999px;border:1px solid var(--line-strong);background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
 .tabs-mini button[aria-pressed=true]{background:var(--foreground);border-color:var(--foreground);color:var(--background)}
+
+.pay{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.pay .s.warn,.s.warn{color:var(--accent-2)}
+.pay-card{min-height:11rem;margin:4px 0}
+.tips{display:flex;flex-wrap:wrap;gap:6px}
+.tips button{min-height:40px;padding:0 12px;border-radius:9999px;border:1px solid var(--line-strong);background:none;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.tips button[aria-pressed="true"]{background:var(--foreground);color:var(--background);border-color:var(--foreground)}
+.payouts{display:flex;flex-direction:column;gap:8px;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.payouts .row,.pay .row{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -183,13 +196,106 @@ function renderBookings(list){
     const amount = typeof b.total === 'number' && b.total > 0 ? b.total : b.price;
     const status = ({ new: 'Waiting for the detailer to confirm', confirmed: 'Confirmed by your detailer', declined: 'Declined: the detailer can’t make it. You weren’t charged.', completed: 'Done' })[b.status || 'new'] || String(b.status).replace(/^./, c => c.toUpperCase());
     const bits = [b.detailerName ? 'with ' + esc(b.detailerName) : '', b.preferredTime ? esc(b.preferredTime) : '', day(created(b))].filter(Boolean).join(' · ');
+    const statusLine = b.payment === 'awaiting_card' ? '' : '<span class="s">' + esc(status) + '</span>';
     return '<li><span class="t">' + esc(b.package || 'Detail') + (b.addons ? ' + ' + esc(b.addons) : '') + '</span>' +
       '<span class="p">' + (typeof amount === 'number' && amount > 0 ? money(amount) : '') + '</span>' +
-      '<span class="s">' + bits + '</span><span class="s">' + esc(status) + '</span>' +
+      '<span class="s">' + bits + '</span>' + statusLine +
       (b.status === 'completed' && b.detailerId ? '<span class="s"><a href="' + againUrl(b) + '">Book ' + esc(String(b.detailerName || 'them').split(/\s+/)[0]) + ' again</a></span>' : '') +
-      (b.serviceType === 'shop' && b.shopAddress ? '<span class="s">At the shop: ' + esc([b.shopName, b.shopAddress].filter(Boolean).join(', ')) + ' · <a href="' + dirUrl(b) + '" target="_blank" rel="noopener">Directions</a></span>' : '') + '</li>';
+      (b.serviceType === 'shop' && b.shopAddress ? '<span class="s">At the shop: ' + esc([b.shopName, b.shopAddress].filter(Boolean).join(', ')) + ' · <a href="' + dirUrl(b) + '" target="_blank" rel="noopener">Directions</a></span>' : '') +
+      payBlock(b) + '</li>';
   }).join('') + '</ul>';
 }
+
+// ---------- paying through Gleam ----------
+// A booking with a detailer who gets paid through Gleam: card saved at booking, charged after the job.
+const TIPS = [0, 0.15, 0.2, 0.25];
+const dueDay = s => { const t = s ? new Date(s) : null; return t && !isNaN(t) ? t.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : 'tomorrow'; };
+function payBlock(b){
+  const id = esc(b._id), total = Number(b.total) || 0;
+  if (b.payment === 'awaiting_card') return '<div class="pay" data-pay="' + id + '"><span class="s warn">Not sent yet: add a card to send this request. You won’t be charged until the job is done.</span><div class="pay-card" hidden></div><div class="row"><button type="button" class="yes" data-pact="setup">Add card</button></div><p class="err" role="alert"></p></div>';
+  if (b.payment === 'paid') return '<span class="s">Paid ' + money(b.amountPaid || total) + (b.tip > 0 ? ' (includes ' + money(b.tip) + ' tip)' : '') + '</span>';
+  if (b.payment === 'processing') return '<span class="s">Payment processing…</span>';
+  if (b.payment === 'card_saved' && b.status !== 'completed') return b.status === 'declined' ? '' : '<span class="s">Card saved · charged after the job is done</span>';
+  if (b.status === 'completed' && (b.payment === 'card_saved' || b.payment === 'failed')) {
+    const failed = b.payment === 'failed';
+    return '<div class="pay" data-pay="' + id + '" data-total="' + total + '">' +
+      '<span class="s ' + (failed ? 'warn' : '') + '">' + (failed ? 'Your last payment didn’t go through. Pay now to finish up.' : 'Done! Add a tip for ' + esc(String(b.detailerName || 'your detailer').split(/\s+/)[0]) + '? 100% of it goes to them. If you don’t pay, your card is charged ' + money(total) + ' ' + esc(dueDay(b.chargeDueAt)) + ', no tip.') + '</span>' +
+      '<div class="tips" role="group" aria-label="Tip">' + TIPS.map((p, i) => '<button type="button" data-tip="' + (p ? Math.round(total * p * 100) / 100 : 0) + '" aria-pressed="' + (i === 0) + '">' + (p ? Math.round(p * 100) + '% · ' + money(Math.round(total * p * 100) / 100) : 'No tip') + '</button>').join('') + '</div>' +
+      '<div class="row"><button type="button" class="yes" data-pact="pay">Pay ' + money(total) + '</button></div><p class="err" role="alert"></p></div>';
+  }
+  return '';
+}
+let payMod = null;
+const payJs = () => payMod || (payMod = import('/js/gleam-pay.js'));
+document.addEventListener('click', async e => {
+  const tb = e.target.closest('[data-tip]');
+  if (tb) {
+    const box = tb.closest('.pay'), total = Number(box.dataset.total) || 0, tip = Number(tb.dataset.tip) || 0;
+    box.querySelectorAll('[data-tip]').forEach(x => x.setAttribute('aria-pressed', String(x === tb)));
+    box.querySelector('[data-pact="pay"]').textContent = 'Pay ' + money(total + tip);
+    return;
+  }
+  const btn = e.target.closest('[data-pact]'); if (!btn) return;
+  const box = btn.closest('.pay'), id = box.dataset.pay, err = box.querySelector('.err');
+  err.textContent = ''; btn.disabled = true;
+  try {
+    if (btn.dataset.pact === 'setup') {
+      const r = await api('/api/payments', { method: 'POST', body: { action: 'setup', bookingId: id } });
+      const holder = box.querySelector('.pay-card'); holder.hidden = false;
+      const card = await (await payJs()).mountCard(holder, r.publishableKey, r.clientSecret);
+      btn.textContent = 'Save card · send request'; btn.dataset.pact = 'save'; btn.disabled = false; box._card = card; return;
+    }
+    if (btn.dataset.pact === 'save') {
+      btn.textContent = 'Saving…';
+      const msg = await box._card.save();
+      if (msg) { err.textContent = msg; btn.textContent = 'Save card · send request'; btn.disabled = false; return; }
+      await api('/api/payments', { method: 'POST', body: { action: 'card_saved', bookingId: id } }).catch(() => {});
+      box.outerHTML = '<span class="s">Card saved · request sent to your detailer</span>'; return;
+    }
+    if (btn.dataset.pact === 'pay') {
+      const picked = box.querySelector('[data-tip][aria-pressed="true"]'), tip = picked ? Number(picked.dataset.tip) || 0 : 0;
+      btn.textContent = 'Paying…';
+      let r = await api('/api/payments', { method: 'POST', body: { action: 'pay', bookingId: id, tip } });
+      if (r.result === 'action') {
+        const msg = await (await payJs()).finishPayment(r.publishableKey, r.clientSecret);
+        r = msg ? { result: 'failed', message: msg } : await api('/api/payments', { method: 'POST', body: { action: 'check', bookingId: id } });
+      }
+      if (r.result === 'paid') { box.outerHTML = '<span class="s">Paid, thank you!' + (tip > 0 ? ' Your ' + money(tip) + ' tip goes to your detailer.' : '') + '</span>'; return; }
+      if (r.result === 'processing') { box.outerHTML = '<span class="s">Payment processing…</span>'; return; }
+      err.textContent = r.message || 'Your card was declined. Try again, or contact your bank.';
+      btn.textContent = 'Try again'; btn.disabled = false; return;
+    }
+  } catch (x) {
+    err.textContent = 'That didn’t go through. Check your connection and try again.';
+    btn.disabled = false; if (btn.dataset.pact === 'pay') btn.textContent = 'Try again';
+  }
+});
+
+// ---------- detailers: getting paid through Gleam ----------
+async function renderPayouts(box){
+  let r;
+  try { r = await api('/api/payouts'); } catch (e) { return; }
+  if (!r || !r.detailer) return;
+  const back = new URLSearchParams(location.search).get('payouts');
+  const el = document.createElement('div'); el.className = 'payouts';
+  if (r.state === 'ready') {
+    el.innerHTML = '<span class="chip live">Payouts on</span><p class="sub">Customers pay by card through Gleam and Stripe sends your money to your bank. Gleam keeps 10% of the job price; tips are 100% yours.</p><div class="row"><button type="button" class="ghost" data-payouts="dashboard">Payouts and bank details</button></div><p class="err" role="alert"></p>';
+  } else {
+    el.innerHTML = '<span class="chip wait">' + (r.state === 'pending' ? 'Payout setup not finished' : 'Get paid through Gleam') + '</span>' +
+      '<p class="sub">' + (back === 'back' && r.state === 'pending' ? 'Stripe still needs a few details, or is checking them. This can take a few minutes. ' : '') +
+      'Let customers pay by card on Gleam. Stripe (our payments partner) checks your ID and sends money to your bank. Gleam keeps 10% of the job price; tips are 100% yours. Until then, customers pay you directly.</p>' +
+      '<div class="row"><button type="button" class="yes" data-payouts="start">' + (r.state === 'pending' ? 'Finish payout setup' : 'Set up payouts') + '</button></div><p class="err" role="alert"></p>';
+  }
+  box.prepend(el);
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-payouts]'); if (!b) return;
+  const err = b.closest('.payouts').querySelector('.err'); err.textContent = ''; b.disabled = true;
+  try {
+    const r = await api('/api/payouts', { method: 'POST', body: { action: b.dataset.payouts } });
+    location.assign(r.url);
+  } catch (x) { b.disabled = false; err.textContent = 'That didn’t go through. Try again in a moment.'; }
+});
 
 function renderDetailer(apps, isLiveNow){
   const box = $('detailer');
@@ -210,6 +316,7 @@ function renderDetailer(apps, isLiveNow){
     (P.length ? '<div class="prices">' + P.map(([k, n]) => '<div><b>' + money(a[k]) + '</b><span>' + n + '</span></div>').join('') + '</div>' : '') +
     (adds.length ? '<ul class="items">' + adds.map(x => '<li><span class="t">' + esc(x.name) + '</span><span class="p">' + money(+x.price) + '</span>' + (x.description ? '<span class="s">' + esc(x.description) + '</span>' : '') + '</li>').join('') + '</ul>' : '') +
     '<p class="empty">' + (isLive ? 'Customers near you can see and book your listing. ' : 'Gleam reviews every application before it goes live. ') + 'To change your prices or add-ons, <a href="/detailers.html">send an updated application</a>.</p>';
+  if (isLive) renderPayouts(box);
 }
 
 
@@ -232,6 +339,10 @@ function renderJobs(){
       '<span class="s">' + esc(j.customerName) + ' · ' + where + '</span>' +
       (j.notes ? '<span class="s">“' + esc(j.notes) + '”</span>' : '') +
       '<span class="s">' + esc(LABEL[j.status] || j.status) + ' · sent ' + day(created(j)) + (JOBS.some(x => x.listing !== j.listing) ? ' · ' + esc(j.listing) : '') + '</span>' +
+      (j.payment === 'in_person' ? '<span class="s">The customer pays you directly</span>'
+        : j.payment === 'paid' ? '<span class="s">Paid through Gleam · you get ' + money(j.youGet) + (j.tip > 0 ? ' (includes ' + money(j.tip) + ' tip)' : '') + '</span>'
+        : j.payment === 'failed' ? '<span class="s">The customer’s card was declined. We’ve asked them to pay in their Gleam account.</span>'
+        : '<span class="s">Card on file · charged when you tap Mark done · you get ' + money(j.youGet) + ' + any tip</span>') +
       '<div class="row">' + (tel && (j.status === 'new' || j.status === 'confirmed') ? '<a class="call" href="tel:' + tel + '">Call</a><a class="call" href="sms:' + tel + '">Text</a>' : '') + btns + '</div><p class="err" role="alert"></p></li>';
   }).join('') + '</ul>';
 }

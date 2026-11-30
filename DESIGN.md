@@ -26,8 +26,8 @@ Dark, quiet and confident, like a clean car at night. One accent colour, big con
 - When Gleam has its own detailers' before-and-after photos, use those instead of stock.
 
 ## Words
-- Say what Gleam really does: compare local detailers, see their price, book, pay the detailer when it's done.
-- Never claim features that don't exist (live tracking, in-app payment, ratings) until they do.
+- Say what Gleam really does: compare local detailers, see their price, book, pay once it's done (by card on Gleam with an optional tip, or directly to the detailer).
+- Never claim features that don't exist (live tracking, ratings) until they do.
 - No fake numbers, stats or testimonials. Add reviews only when they're from real customers.
 - No placeholder text on the live site.
 

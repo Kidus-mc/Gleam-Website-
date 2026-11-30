@@ -1,11 +1,13 @@
 // Saves a booking request. The price is worked out HERE from the detailer's own listing,
 // so nothing the customer's browser sends can change it.
-import { handle, memberFrom, sameOrigin, json, clip, LINK, isEmail, isId, getItem, insertItem, recentCount, detailerContact } from '../lib/wix.mjs';
-import { sendEmail, sendText, quietly, adminEmail, adminPhone } from '../lib/notify.mjs';
+import { handle, memberFrom, sameOrigin, json, clip, LINK, isEmail, isId, getItem, insertItem, recentCount } from '../lib/wix.mjs';
+import { bookingAlerts } from '../lib/alerts.mjs';
+import { stripeOn, publishableKey } from '../lib/stripe.mjs';
+import { payAccountFor, customerFor, startCardSetup } from '../lib/payments.mjs';
 
 const PRICE_KEY = { exterior: 'priceExterior', interior: 'priceInterior', full: 'priceFull' };
 const NAMES = { exterior: 'Exterior', interior: 'Interior', full: 'Full Detail', addons: 'Add-ons' };
-const FEE_RATE = 0;       // no Gleam service fee
+const FEE_RATE = 0;       // customers pay no service fee (Gleam's cut comes from the detailer's side, see lib/stripe.mjs)
 const MAX_PER_HOUR = 5;   // booking requests per member
 const r2 = x => Math.round(x * 100) / 100;
 const money = v => '$' + (Math.round(v * 100) % 100 ? v.toFixed(2) : Math.round(v));
@@ -53,35 +55,25 @@ export default handle(async (req, ctx) => {
 
   if (await recentCount('BookingRequests', member.id, 3600_000, MAX_PER_HOUR) >= MAX_PER_HOUR) return json(429, { error: 'too_many' });
 
-  await insertItem('BookingRequests', {
+  // Detailers who finished payout setup get paid through Gleam: the customer saves a card first, and
+  // the detailer is only alerted once it's saved (see /api/payments). Everyone else: as before.
+  const payAccount = stripeOn() ? await payAccountFor(d) : '';
+  const v = {
     customerName, phone, email, address: serviceType === 'mobile' ? address : '', zip, preferredTime, notes,
     serviceType, ...(serviceType === 'shop' ? { shopName: String(d.shopName || ''), shopAddress } : {}),
     package: NAMES[pkg], detailerId, detailerName: String(d.name || ''),
     price: base, addons: picked.map(a => a.name + ' ' + money(+a.price)).join(' · '),
     subtotal, serviceFee, total, status: 'new', memberId: member.id, memberEmail: member.email, checkedBy: 'server',
-  });
-
-  // Tell the detailer (and Gleam) right away. A failed alert never fails the booking.
-  const who = String(d.name || 'your detailer'), what = NAMES[pkg] + (picked.length ? ' + ' + picked.map(a => a.name).join(', ') : '');
-  const place = serviceType === 'shop' ? shopAddress : address + (zip ? ' ' + zip : '');
-  const where = serviceType === 'shop' ? 'Your shop, ' + place + ' (the customer brings the car)' : place + ' (you go to the customer)';
-  const map = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(place);
-  const when = preferredTime || 'Flexible, ask the customer';
-  const lines = ['You have a new booking on Gleam', '',
-    'Who: ' + customerName + ' · ' + phone + (email ? ' · ' + email : ''),
-    'When: ' + when,
-    'Where: ' + where, 'Map: ' + map,
-    'Job: ' + what + ' · ' + money(total), notes ? 'Notes: ' + notes : '', '',
-    'Call or text ' + customerName.split(/\s+/)[0] + ' to confirm, then tap Confirm in your Gleam account.'].filter((l, i, a) => l !== '' || a[i - 1] !== '');
-  const sms = 'Gleam: New booking!\nWho: ' + customerName + ', ' + phone + '\nWhen: ' + when + '\nWhere: ' + where + '\n' + map +
-    '\nJob: ' + what + ' ' + money(total) + '\nConfirm at allgleam.netlify.app/account.html';
-  const c = await detailerContact(d);
-  await quietly(ctx, [
-    sendEmail(c.email, 'New booking: ' + customerName + ', ' + (preferredTime || 'flexible time'), lines),
-    sendText(c.phone, sms),
-    sendEmail(adminEmail(), '[Gleam] ' + customerName + ' booked ' + who, ['Detailer: ' + who, ...lines]),
-    sendText(adminPhone(), 'Gleam: ' + customerName + ' booked ' + who + ' (' + what + ', ' + when + ', ' + place + ').'),
-  ]);
+    paymentStatus: payAccount ? 'awaiting_card' : 'in_person',
+  };
+  if (payAccount) { v.payAccount = payAccount; v.stripeCustomerId = await customerFor(member); }
+  const made = await insertItem('BookingRequests', v);
+  if (payAccount) {
+    const id = made.dataItem.id;
+    const clientSecret = await startCardSetup(id, v);
+    return json(200, { ok: true, total, pay: { bookingId: id, clientSecret, publishableKey: publishableKey() } });
+  }
+  await bookingAlerts(ctx, v, d);   // a failed alert never fails the booking
   return json(200, { ok: true, total });
 });
 
