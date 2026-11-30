@@ -209,13 +209,13 @@ function paint(){
   let h = '';
   if (tab === 'bookings') {
     const list = B.filter(hit);
-    h = list.length ? '<ul class="list">' + list.map(b => { const t = tel(b.phone), st = b.status || 'new';
+    h = (list.length ? '<p class="acct-meta" style="margin-bottom:12px">Detailers confirm or decline their own bookings from their dashboard. Change a status here only if a detailer asks you to.</p>' : '') + (list.length ? '<ul class="list">' + list.map(b => { const t = tel(b.phone), st = b.status || 'new';
       return '<li class="it' + (st === 'new' ? ' hot' : '') + '"><span class="t">' + esc(b.package) + (b.addons ? ' + ' + esc(b.addons) : '') + ' · ' + esc(b.detailerName) + '</span><span class="p">' + money(b.total || b.price) + '</span>' +
         '<span class="s"><span class="tag ' + esc(st) + '">' + esc(st) + '</span> · ' + esc(b.preferredTime || 'Flexible') + ' · sent ' + when(b) + '</span>' +
         '<span class="s">' + esc(b.customerName) + ' · ' + (t ? '<a href="tel:' + t + '">' + esc(b.phone) + '</a>' : esc(b.phone)) + (b.email ? ' · ' + esc(b.email) : '') + '</span>' +
         '<span class="s">' + (b.serviceType === 'shop' ? 'At ' + esc(b.shopName || 'the shop') : esc([b.address, b.zip].filter(Boolean).join(' '))) + (b.notes ? ' · “' + esc(b.notes) + '”' : '') + '</span>' +
         '<div class="row"><label class="s" style="grid-column:auto">Status </label><select data-bs="' + esc(b._id) + '" aria-label="Booking status">' + ['new','confirmed','declined','completed','cancelled'].map(s => '<option' + (s === st ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div><p class="err" role="alert"></p></li>'; }).join('') + '</ul>'
-      : '<p class="empty">' + (q ? 'Nothing matches.' : 'No bookings yet.') + '</p>';
+      : '<p class="empty">' + (q ? 'Nothing matches.' : 'No bookings yet.') + '</p>');
   } else if (tab === 'apps') {
     const list = A.filter(hit).sort((a, b) => ((a.status || 'pending') === 'pending' ? 0 : 1) - ((b.status || 'pending') === 'pending' ? 0 : 1));
     h = list.length ? '<ul class="list">' + list.map(a => { const st = a.status || 'pending', t = tel(a.phone);

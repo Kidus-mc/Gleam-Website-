@@ -30,7 +30,7 @@ export async function bookingAlerts(ctx, v, d) {
   await quietly(ctx, [
     sendEmail(c.email, 'New booking: ' + v.customerName + ', ' + (v.preferredTime || 'flexible time'), lines),
     sendText(c.phone, sms),
-    sendEmail(adminEmail(), '[Gleam] ' + v.customerName + ' booked ' + who, ['Detailer: ' + who, ...lines]),
+    sendEmail(adminEmail(), '[Gleam] ' + v.customerName + ' booked ' + who, ['FYI: ' + who + ' confirms this from their dashboard. Nothing to do unless they ask for help.', '', 'Detailer: ' + who, ...lines]),
     sendText(adminPhone(), 'Gleam: ' + v.customerName + ' booked ' + who + ' (' + what + ', ' + when + ', ' + place + ').'),
   ]);
 }

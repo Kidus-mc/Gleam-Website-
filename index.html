@@ -1016,7 +1016,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
       const d=r.d, id=esc(d._id), p=priceOf(d,cur), where=[d.city,d.state].filter(Boolean).map(esc).join(', ');
       const sub=[r.dist!=null?r.dist.toFixed(1)+' mi away':(custLoc&&r.ok?'Near you':''),where].filter(Boolean).join(' · ')+(r.ok?'':' · <span class="d-out">May not cover your area</span>');
       let act;
-      if(sent[d._id+'|'+cur]) act='<p class="d-picked" role="status">Request sent. '+esc(firstName(d.name))+' or the Gleam team will contact you at '+esc(sent[d._id+'|'+cur])+' to confirm a time.'+(sentWhere[d._id+'|'+cur]==='shop'?' You’ll bring your car to the shop below.':'')+'</p>'+(sentWhere[d._id+'|'+cur]==='shop'&&offersShop(d)?mapBlock(d):'');
+      if(sent[d._id+'|'+cur]) act='<p class="d-picked" role="status">Request sent. '+esc(firstName(d.name))+' will confirm it and may contact you at '+esc(sent[d._id+'|'+cur])+'. You’ll see it in your Gleam account when they do.'+(sentWhere[d._id+'|'+cur]==='shop'?' You’ll bring your car to the shop below.':'')+'</p>'+(sentWhere[d._id+'|'+cur]==='shop'&&offersShop(d)?mapBlock(d):'');
       else act='<button type="button" class="d-book" data-book="'+id+'">Book '+esc(firstName(d.name))+'</button>';
       return '<li class="d-item'+(sent[d._id+'|'+cur]?' picked':'')+'" style="--d:'+(i*70)+'ms">'+
         '<span class="d-avatar" aria-hidden="true">'+esc(initials(d.name))+'</span>'+
@@ -1209,7 +1209,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
       const shop=B.where==='shop';
       h='<div class="bk-done"><span class="bk-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>'+
         '<h2 class="bk-title" id="bkTitle" tabindex="-1">Request sent</h2><p>'+esc(d.name)+' · '+(B.k==='addons'?'Add-ons':PKG[B.k])+' · '+esc(dayLabel(B.day))+(B.time==='any'?'':', '+B.time)+'</p>'+
-        '<p style="margin-top:0.75rem">'+esc(firstName(d.name))+' or the Gleam team will text or call '+esc(B.f.phone)+' to confirm. '+(B.pay?'Your card is charged after the job is done, and you can add a tip then.':'No charge until it’s done.')+'</p>'+
+        '<p style="margin-top:0.75rem">'+esc(firstName(d.name))+' will confirm your booking, and may text or call '+esc(B.f.phone)+' first. You’ll see it in your Gleam account when they do. '+(B.pay?'Your card is charged after the job is done, and you can add a tip then.':'No charge until it’s done.')+'</p>'+
         (shop&&offersShop(d)?mapBlock(d):'')+
         '<button type="button" class="bk-go" data-bk-close style="margin-top:2rem;max-width:20rem">Done</button></div>';
     }
