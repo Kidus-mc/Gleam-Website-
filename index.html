@@ -1215,6 +1215,19 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
       paint();
     })();
   })();
+  // "Book again" links (My account, reminder texts): open that detailer's booking straight away
+  (function bookAgain(){
+    const p=new URLSearchParams(location.search), id=p.get('again'); if(!id) return;
+    const k=p.get('k');
+    try{ history.replaceState(null,'',location.pathname+location.hash) }catch(e){}
+    let tries=0;
+    (function wait(){
+      if(loadState==='loading'){ if(++tries<60) setTimeout(wait,250); return }
+      const d=DETAILERS.find(x=>x._id===id);
+      if(d) openBook(d,PRICE_KEY[k]?k:null);
+      else { const s=document.getElementById('packages'); if(s) s.scrollIntoView() }
+    })();
+  })();
   bkBody.addEventListener('input',e=>{ if(e.target.getAttribute('aria-invalid')){ e.target.removeAttribute('aria-invalid'); bkErr.textContent='' } });
   bkBack.addEventListener('click',()=>{ if(B.step===0) return closeBook(); keepFields(); B.step--; bkErr.textContent=''; paint('back'); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30) });
   bkGo.addEventListener('click',async()=>{

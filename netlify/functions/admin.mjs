@@ -65,6 +65,14 @@ export default handle(async req => {
     await removeItem('Detailers', id);
     return json(200, { ok: true });
   }
+  // Follow-ups tab: remember that the team checked in / sent a rebook reminder, so it drops off the list.
+  if (b.action === 'followed_up') {
+    const field = { checkin: 'checkinAt', rebook: 'rebookReminderAt' }[b.kind];
+    if (!field) return json(400, { error: 'kind' });
+    const v = await getItem('BookingRequests', id);
+    await replaceItem('BookingRequests', id, { ...v, [field]: new Date().toISOString(), [field + 'By']: member.email });
+    return json(200, { ok: true });
+  }
   if (b.action === 'booking_status') {
     if (!BOOKING.includes(b.status)) return json(400, { error: 'status' });
     const v = await getItem('BookingRequests', id);

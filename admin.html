@@ -115,6 +115,9 @@
 .tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.1em}
 .tag::before{content:"";width:8px;height:8px;border-radius:9999px;background:var(--muted)}
 .tag.new::before,.tag.pending::before{background:#e0a33a}.tag.confirmed::before,.tag.approved::before,.tag.completed::before{background:#3fb96b}.tag.declined::before,.tag.cancelled::before{background:var(--accent)}
+.fu-h{margin-top:28px;font-size:18px;font-weight:600}
+.fu-h + .sub{margin-top:4px;font-size:14px;color:var(--muted)}
+.msg{grid-column:1/-1;margin-top:6px;padding:12px 14px;border-left:3px solid var(--line-strong);background:var(--background);border-radius:6px;font-size:14px;line-height:1.5;white-space:pre-wrap}
 .filter{margin-top:16px;width:100%;max-width:28rem;min-height:44px;padding:0 14px;border-radius:9999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--foreground);font:inherit;font-size:16px}
 </style>
 </head>
@@ -145,6 +148,7 @@
         <button type="button" role="tab" data-tab="bookings" aria-selected="true">Bookings</button>
         <button type="button" role="tab" data-tab="apps" aria-selected="false">Applications</button>
         <button type="button" role="tab" data-tab="listings" aria-selected="false">Live detailers</button>
+        <button type="button" role="tab" data-tab="follow" aria-selected="false">Follow-ups</button>
       </div>
       <input class="filter" id="aFilter" type="search" placeholder="Search names, phones, cities…" aria-label="Search this section">
       <div id="aBody"></div>
@@ -160,6 +164,38 @@ const when = x => { const v = x && x._createdDate; const s = v && (v.$date || v)
 const tel = p => { const d = String(p || '').replace(/\D/g, ''); return d.length >= 10 ? (d.length === 10 ? '+1' + d : '+' + d) : ''; };
 const ROLE = { owner: 'Owner', 'co-owner': 'Co-owner' };
 let D = null, tab = 'bookings', q = '', started = false;
+// Follow-ups: check in after a detail, and remind customers when they're due again
+const DAY = 864e5, SITE = 'https://allgleam.netlify.app';
+const ts = v => { const s = v && (v.$date || v); const t = s ? new Date(s).getTime() : NaN; return isNaN(t) ? 0 : t; };
+const doneAt = b => ts(b.statusChangedAt) || ts(b._createdDate);
+const custKey = b => String(b.memberEmail || '').toLowerCase() || String(b.phone || '').replace(/\D/g, '').slice(-10);
+const first = n => String(n || '').trim().split(/\s+/)[0] || '';
+const PKG_KEY = { 'Exterior': 'exterior', 'Interior': 'interior', 'Full Detail': 'full', 'Add-ons': 'addons' };
+const again = b => SITE + '/?again=' + encodeURIComponent(b.detailerId || '') + (PKG_KEY[b.package] ? '&k=' + PKG_KEY[b.package] : '');
+const MSG = {};
+function followUps(){
+  const B = D.bookings, now = Date.now();
+  const checkin = B.filter(b => b.status === 'completed' && !b.checkinAt && now - doneAt(b) < 7 * DAY);
+  const latest = {};
+  for (const b of B) { const k = custKey(b); if (k && (!latest[k] || ts(b._createdDate) > ts(latest[k]._createdDate))) latest[k] = b; }
+  const rebook = Object.values(latest).filter(b => b.status === 'completed' && b.detailerId && !b.rebookReminderAt && now - doneAt(b) >= 28 * DAY);
+  return { checkin, rebook };
+}
+function fuItem(b, kind){
+  const me = first(D.name) || 'the Gleam team', c = first(b.customerName), det = first(b.detailerName) || 'your detailer';
+  const weeks = Math.max(4, Math.round((Date.now() - doneAt(b)) / (7 * DAY)));
+  const text = kind === 'checkin'
+    ? 'Hi ' + c + ', it’s ' + me + ' from Gleam. How did your detail with ' + det + ' go? If anything wasn’t right, just reply and I’ll make it right. When you want another one, you can book ' + det + ' again here: ' + again(b)
+    : 'Hi ' + c + ', it’s ' + me + ' from Gleam. It’s been about ' + weeks + ' weeks since ' + det + ' detailed your car. Want it done again? You can book ' + det + ' in one tap: ' + again(b);
+  MSG[b._id + kind] = text;
+  const t = tel(b.phone);
+  const mail = b.email ? 'mailto:' + encodeURIComponent(b.email) + '?subject=' + encodeURIComponent(kind === 'checkin' ? 'How was your Gleam detail?' : 'Time for another detail?') + '&body=' + encodeURIComponent(text) : '';
+  return '<li class="it"><span class="t">' + esc(b.customerName) + '</span><span class="p">' + money(b.total || b.price) + '</span>' +
+    '<span class="s">' + esc(b.package) + ' with ' + esc(b.detailerName) + ' · done ' + new Date(doneAt(b)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' · ' + esc(b.phone) + '</span>' +
+    '<p class="msg">' + esc(text) + '</p>' +
+    '<div class="row">' + (t ? '<a class="lnk yes" href="sms:' + t + '?&body=' + encodeURIComponent(text) + '">Text</a>' : '') + (mail ? '<a class="lnk" href="' + esc(mail) + '">Email</a>' : '') +
+    '<button type="button" data-copy="' + esc(b._id + kind) + '">Copy message</button><button type="button" data-fu="' + esc(b._id) + '" data-kind="' + kind + '">Mark sent</button></div><p class="err" role="alert"></p></li>';
+}
 
 function hit(o){ if (!q) return true; const w = q.toLowerCase().split(/\s+/).filter(Boolean); const h = JSON.stringify(o).toLowerCase(); return w.every(x => h.includes(x)); }
 function paint(){
@@ -167,7 +203,8 @@ function paint(){
   const pend = A.filter(a => !a.status || a.status === 'pending').length, nb = B.filter(b => !b.status || b.status === 'new').length;
   $('aStats').innerHTML = [[nb, 'New bookings'], [B.filter(b => b.status === 'confirmed').length, 'Confirmed'], [B.length, 'All bookings'], [pend, 'Applications to review'], [L.length, 'Live detailers']]
     .map(([n, l]) => '<div><b>' + n + '</b><span>' + l + '</span></div>').join('');
-  document.querySelectorAll('[data-tab]').forEach(b => { const n = b.dataset.tab === 'bookings' ? nb : b.dataset.tab === 'apps' ? pend : 0;
+  const F = followUps(), nf = F.checkin.length + F.rebook.length;
+  document.querySelectorAll('[data-tab]').forEach(b => { const n = b.dataset.tab === 'bookings' ? nb : b.dataset.tab === 'apps' ? pend : b.dataset.tab === 'follow' ? nf : 0;
     b.setAttribute('aria-selected', String(b.dataset.tab === tab)); b.innerHTML = b.textContent.replace(/\d+$/, '') + (n ? '<span class="n">' + n + '</span>' : ''); });
   let h = '';
   if (tab === 'bookings') {
@@ -192,6 +229,13 @@ function paint(){
         (ph.length ? '<div class="ph">' + ph.map(u => '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '/v1/fill/w_176,h_176,q_70/p.webp" alt="Work photo from ' + esc(a.name) + '" loading="lazy"></a>').join('') + '</div>' : '') +
         (st === 'pending' ? '<div class="row"><button type="button" class="yes" data-ap="' + esc(a._id) + '">Approve and list</button><button type="button" data-dp="' + esc(a._id) + '">Decline</button></div>' : '') + '<p class="err" role="alert"></p></li>'; }).join('') + '</ul>'
       : '<p class="empty">' + (q ? 'Nothing matches.' : 'No applications yet.') + '</p>';
+  } else if (tab === 'follow') {
+    const ci = F.checkin.filter(hit), rb = F.rebook.filter(hit);
+    h = '<h2 class="fu-h">Check in after the detail</h2><p class="sub">Finished in the last 7 days. Ask how it went while it’s fresh.</p>' +
+      (ci.length ? '<ul class="list">' + ci.map(b => fuItem(b, 'checkin')).join('') + '</ul>' : '<p class="empty">Nobody to check in with right now.</p>') +
+      '<h2 class="fu-h">Due for another detail</h2><p class="sub">Last detail was 4+ weeks ago and they haven’t booked since.</p>' +
+      (rb.length ? '<ul class="list">' + rb.map(b => fuItem(b, 'rebook')).join('') + '</ul>' : '<p class="empty">Nobody is due yet.</p>') +
+      '<p class="empty">Texts open on your phone with the message filled in, so they come from your number. Tap Mark sent afterward so they drop off this list.</p>';
   } else {
     const list = L.filter(hit);
     h = list.length ? '<ul class="list">' + list.map(l => '<li class="it"><span class="t">' + esc(l.name) + (l.shopName ? ' @ ' + esc(l.shopName) : '') + '</span><span class="p">' + [['priceExterior','Ext'],['priceInterior','Int'],['priceFull','Full']].filter(([k]) => l[k] > 0).map(([k, n]) => n + ' ' + money(l[k])).join(' · ') + '</span>' +
@@ -227,6 +271,9 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; paint(); return; }
   const a = e.target.closest('[data-ap]'); if (a) return act(a, { action: 'approve', id: a.dataset.ap });
   const d = e.target.closest('[data-dp]'); if (d) { if (confirm('Decline this application?')) act(d, { action: 'decline_application', id: d.dataset.dp }); return; }
+  const c = e.target.closest('[data-copy]');
+  if (c) { navigator.clipboard.writeText(MSG[c.dataset.copy] || '').then(() => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy message'; }, 1500); }).catch(() => {}); return; }
+  const f = e.target.closest('[data-fu]'); if (f) return act(f, { action: 'followed_up', id: f.dataset.fu, kind: f.dataset.kind });
   const u = e.target.closest('[data-ul]'); if (u) { if (confirm('Take this detailer off Gleam? Customers won’t see them anymore. You can approve their application again later.')) act(u, { action: 'unlist', id: u.dataset.ul }); }
 });
 document.addEventListener('change', e => { const s = e.target.closest('[data-bs]'); if (s) act(s, { action: 'booking_status', id: s.dataset.bs, status: s.value }); });
