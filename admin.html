@@ -197,6 +197,34 @@ function fuItem(b, kind){
     '<button type="button" data-copy="' + esc(b._id + kind) + '">Copy message</button><button type="button" data-fu="' + esc(b._id) + '" data-kind="' + kind + '">Mark sent</button></div><p class="err" role="alert"></p></li>';
 }
 
+// Payment line on each booking, with refund / chargeback buttons once the customer has paid through Gleam.
+const PAY = { awaiting_card: 'Waiting for the customer’s card', card_saved: 'Card saved, charged when the job is done', processing: 'Payment processing',
+  failed: 'Payment failed', paid: 'Paid', partially_refunded: 'Partly refunded', refunded: 'Refunded' };
+const DISPUTE = { warning_needs_response: 'inquiry, respond in Stripe', needs_response: 'respond in Stripe', under_review: 'under review', won: 'won', lost: 'lost' };
+const left = b => Math.max(0, Math.round(((b.amountPaid || 0) - (b.refundedAmount || 0)) * 100) / 100);
+function payInfo(b){
+  if (!b.paymentStatus || b.paymentStatus === 'in_person') return '';
+  let s = PAY[b.paymentStatus] || b.paymentStatus;
+  if (b.amountPaid) s += ' · ' + money(b.amountPaid) + (b.tip > 0 ? ' incl. ' + money(b.tip) + ' tip' : '') + (b.gleamFee ? ' · Gleam fee ' + money(b.gleamFee) : '');
+  if (b.refundedAmount) s += ' · ' + money(b.refundedAmount) + ' refunded';
+  let h = '<span class="s">' + esc(s) + '</span>';
+  if (b.disputeId) h += '<span class="s"><span class="tag declined">chargeback</span> ' + esc(money(b.disputeAmount) + ' · ' + String(b.disputeReason || '').replace(/_/g, ' ') + ' · ' + (DISPUTE[b.disputeStatus] || b.disputeStatus || '')) +
+    (b.disputeDueBy && /needs_response/.test(b.disputeStatus) ? ' · respond by ' + esc(new Date(b.disputeDueBy).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : '') +
+    (b.disputeRecovered ? ' · ' + esc(money(b.disputeRecovered)) + ' taken back from detailer' : '') + '</span>';
+  const btns = (left(b) > 0 && ['paid', 'partially_refunded'].includes(b.paymentStatus) ? '<button type="button" data-refund="' + esc(b._id) + '">Refund…</button>' : '') +
+    (b.disputeId && !b.disputeRecovered ? '<button type="button" data-recover="' + esc(b._id) + '">Take back from detailer</button>' : '');
+  return h + (btns ? '<div class="row">' + btns + '</div>' : '');
+}
+async function money_act(btn, body){
+  const li = btn.closest('.it'), err = li.querySelector('.err'); li.querySelectorAll('button,select').forEach(x => x.disabled = true); err.textContent = '';
+  try { await api('/api/admin', { method: 'POST', body }); await load(); }
+  catch (e) {
+    li.querySelectorAll('button,select').forEach(x => x.disabled = false);
+    const o = (e && e.body) || {};
+    err.textContent = o.error === 'stripe' ? 'Stripe said no: ' + (o.message || 'unknown reason') : o.error === 'amount' ? 'That’s more than what’s left to refund (' + money(o.left) + ').'
+      : o.error === 'nothing_left' ? 'There’s nothing left in the detailer’s share to take back.' : 'That didn’t go through. Refresh and try again.';
+  }
+}
 function hit(o){ if (!q) return true; const w = q.toLowerCase().split(/\s+/).filter(Boolean); const h = JSON.stringify(o).toLowerCase(); return w.every(x => h.includes(x)); }
 function paint(){
   const B = D.bookings, A = D.applications, L = D.listings;
@@ -214,6 +242,7 @@ function paint(){
         '<span class="s"><span class="tag ' + esc(st) + '">' + esc(st) + '</span> · ' + esc(b.preferredTime || 'Flexible') + ' · sent ' + when(b) + '</span>' +
         '<span class="s">' + esc(b.customerName) + ' · ' + (t ? '<a href="tel:' + t + '">' + esc(b.phone) + '</a>' : esc(b.phone)) + (b.email ? ' · ' + esc(b.email) : '') + '</span>' +
         '<span class="s">' + (b.serviceType === 'shop' ? 'At ' + esc(b.shopName || 'the shop') : esc([b.address, b.zip].filter(Boolean).join(' '))) + (b.notes ? ' · “' + esc(b.notes) + '”' : '') + '</span>' +
+        payInfo(b) +
         (Array.isArray(b.donePhotos) && b.donePhotos.length ? '<span class="s">Job photos: ' + b.donePhotos.map((u, i) => '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + (i + 1) + '</a>').join(' · ') + '</span>' : '') +
         '<div class="row"><label class="s" style="grid-column:auto">Status </label><select data-bs="' + esc(b._id) + '" aria-label="Booking status">' + ['new','confirmed','declined','completed','cancelled'].map(s => '<option' + (s === st ? ' selected' : '') + '>' + s + '</option>').join('') + '</select></div><p class="err" role="alert"></p></li>'; }).join('') + '</ul>'
       : '<p class="empty">' + (q ? 'Nothing matches.' : 'No bookings yet.') + '</p>');
@@ -275,6 +304,19 @@ document.addEventListener('click', e => {
   const c = e.target.closest('[data-copy]');
   if (c) { navigator.clipboard.writeText(MSG[c.dataset.copy] || '').then(() => { c.textContent = 'Copied'; setTimeout(() => { c.textContent = 'Copy message'; }, 1500); }).catch(() => {}); return; }
   const f = e.target.closest('[data-fu]'); if (f) return act(f, { action: 'followed_up', id: f.dataset.fu, kind: f.dataset.kind });
+  const rf = e.target.closest('[data-refund]');
+  if (rf) {
+    const b = D.bookings.find(x => x._id === rf.dataset.refund); if (!b) return;
+    const amt = prompt('How much to refund to ' + (b.customerName || 'the customer') + '? Up to ' + money(left(b)) + '. Leave it as is for everything.', String(left(b)));
+    if (amt === null) return;
+    const n = Number(String(amt).replace(/[$,\s]/g, ''));
+    if (!(n > 0) || n > left(b)) { rf.closest('.it').querySelector('.err').textContent = 'Enter an amount between $0.01 and ' + money(left(b)) + '.'; return; }
+    const fromDetailer = confirm('Refund ' + money(n) + '.\n\nOK: the detailer’s share is taken back from them and Gleam’s fee is refunded too (use when the job was the detailer’s fault or never happened).\n\nCancel: choose who pays next.');
+    if (!fromDetailer && !confirm('Refund ' + money(n) + ' out of Gleam’s own balance? The detailer keeps what they were paid.')) return;
+    return money_act(rf, { action: 'refund', id: b._id, amount: n, who: fromDetailer ? 'detailer' : 'gleam' });
+  }
+  const rc = e.target.closest('[data-recover]');
+  if (rc) { if (confirm('Take the detailer’s share of this payment back from their Stripe account? Do this only if the chargeback is about their work.')) money_act(rc, { action: 'recover', id: rc.dataset.recover }); return; }
   const u = e.target.closest('[data-ul]'); if (u) { if (confirm('Take this detailer off Gleam? Customers won’t see them anymore. You can approve their application again later.')) act(u, { action: 'unlist', id: u.dataset.ul }); }
 });
 document.addEventListener('change', e => { const s = e.target.closest('[data-bs]'); if (s) act(s, { action: 'booking_status', id: s.dataset.bs, status: s.value }); });

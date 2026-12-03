@@ -219,6 +219,8 @@ const dueDay = s => { const t = s ? new Date(s) : null; return t && !isNaN(t) ? 
 function payBlock(b){
   const id = esc(b._id), total = Number(b.total) || 0;
   if (b.payment === 'awaiting_card') return '<div class="pay" data-pay="' + id + '"><span class="s warn">Not sent yet: add a card to send this request. You won’t be charged until the job is done.</span><div class="pay-card" hidden></div><div class="row"><button type="button" class="yes" data-pact="setup">Add card</button></div><p class="err" role="alert"></p></div>';
+  if (b.payment === 'refunded') return '<span class="s">Refunded ' + money(b.refundedAmount || b.amountPaid || total) + ' to your card</span>';
+  if (b.payment === 'partially_refunded') return '<span class="s">Paid ' + money(b.amountPaid || total) + ' · ' + money(b.refundedAmount) + ' refunded to your card</span>';
   if (b.payment === 'paid') return '<span class="s">Paid ' + money(b.amountPaid || total) + (b.tip > 0 ? ' (includes ' + money(b.tip) + ' tip)' : '') + '</span>';
   if (b.payment === 'processing') return '<span class="s">Payment processing…</span>';
   if (b.payment === 'card_saved' && b.status !== 'completed') return b.status === 'declined' ? '' : '<span class="s">Card saved · charged after the job is done</span>';
@@ -347,6 +349,8 @@ function renderJobs(){
       '<span class="s">' + esc(LABEL[j.status] || j.status) + ' · sent ' + day(created(j)) + (JOBS.some(x => x.listing !== j.listing) ? ' · ' + esc(j.listing) : '') + '</span>' +
       (j.payment === 'in_person' ? '<span class="s">The customer pays you directly</span>'
         : j.payment === 'paid' ? '<span class="s">Paid through Gleam · you get ' + money(j.youGet) + (j.tip > 0 ? ' (includes ' + money(j.tip) + ' tip)' : '') + '</span>'
+        : j.payment === 'refunded' ? '<span class="s">Refunded to the customer</span>'
+        : j.payment === 'partially_refunded' ? '<span class="s">Paid through Gleam · partly refunded to the customer</span>'
         : j.payment === 'failed' ? '<span class="s">The customer’s card was declined. We’ve asked them to pay in their Gleam account.</span>'
         : '<span class="s">Card on file · charged when you tap Mark done · you get ' + money(j.youGet) + ' + any tip</span>') +
       '<div class="row">' + (tel && (j.status === 'new' || j.status === 'confirmed') ? '<a class="call" href="tel:' + tel + '">Call</a><a class="call" href="sms:' + tel + '">Text</a>' : '') + btns + '</div><p class="err" role="alert"></p></li>';

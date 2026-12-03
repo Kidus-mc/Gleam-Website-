@@ -68,22 +68,34 @@ export async function chargeBooking(id, v, tip, offSession) {
   if (v.status !== 'completed' || !['card_saved', 'failed'].includes(v.paymentStatus)) return { result: 'not_due' };
   if (!v.paymentMethodId || !v.stripeCustomerId || !v.payAccount) return { result: 'not_due' };
   const price = Number(v.total) || 0;
-  const t = Math.max(0, Math.round((Number(tip) || 0) * 100) / 100);
+  // After a charge that got no answer from Stripe, the retry must send exactly the same request (same tip,
+  // same idempotency key): if the first one did go through, Stripe hands back that payment instead of charging twice.
+  const unsure = v.chargeUnsure === true;
+  const t = unsure ? Number(v.tip) || 0 : Math.max(0, Math.round((Number(tip) || 0) * 100) / 100);
   const amount = cents(price + t), fee = cents(price * FEE_RATE);
   if (!(amount >= 50)) return { result: 'not_due' };
-  const attempt = (v.chargeAttempts || 0) + 1;
+  const attempt = unsure ? (v.chargeAttempts || 1) : (v.chargeAttempts || 0) + 1;
+  const before = v.paymentStatus;
   // Mark it first, so a second click or the hourly job can't start another charge at the same time.
   await replaceItem('BookingRequests', id, { ...v, paymentStatus: 'processing', tip: t, chargeAttempts: attempt });
-  const pi = await stripe('/payment_intents', {
+  let pi;
+  try { pi = await stripe('/payment_intents', {
     amount, currency: 'usd', customer: v.stripeCustomerId, payment_method: v.paymentMethodId, payment_method_types: ['card'],
     confirm: true, off_session: offSession ? true : undefined,
     application_fee_amount: fee, transfer_data: { destination: v.payAccount },
     description: 'Gleam: ' + (v.package || 'Detail') + ' with ' + (v.detailerName || 'your detailer') + (t ? ' + tip' : ''),
     statement_descriptor_suffix: 'GLEAM',
     metadata: { bookingId: id, tip: String(t), price: String(price) },
-  }, { idem: 'charge-' + id + '-' + attempt });
+  }, { idem: 'charge-' + id + '-' + attempt }); }
+  catch (e) {
+    // Stripe errored or didn't answer. Put the booking back so it can be paid again (it used to stay
+    // "processing" forever), and remember to retry with the same request in case this one went through.
+    await replaceItem('BookingRequests', id, { ...v, paymentStatus: before, tip: t, chargeAttempts: attempt, chargeUnsure: true,
+      paymentError: e.stripeStatus ? 'stripe_' + e.stripeStatus : 'stripe_unreachable' });
+    return { result: 'failed', message: 'We couldn’t reach the payment service. Please try again in a minute.' };
+  }
   const intent = pi.error ? pi.error.payment_intent : pi;
-  const base = { ...v, tip: t, chargeAttempts: attempt, paymentIntentId: intent ? intent.id : (v.paymentIntentId || '') };
+  const base = { ...v, tip: t, chargeAttempts: attempt, chargeUnsure: false, paymentIntentId: intent ? intent.id : (v.paymentIntentId || '') };
   if (pi.error && !intent) {
     await replaceItem('BookingRequests', id, { ...base, paymentStatus: 'failed', paymentError: String(pi.error.code || 'card_error') });
     return { result: 'failed', message: pi.error.message };
@@ -107,4 +119,73 @@ export async function settle(id, v, intent, err) {
   await replaceItem('BookingRequests', id, { ...v, paymentStatus: 'failed', paymentIntentId: intent ? intent.id : '',
     paymentError: String((err && (err.decline_code || err.code)) || s || 'failed') });
   return { result: 'failed', message: err && err.message };
+}
+
+// ---------- Refunds and disputes ----------
+// Gleam is the seller on every charge, so refunds and chargebacks come out of Gleam's Stripe balance first.
+//   who = 'detailer'  the detailer's share is pulled back from their Stripe account and Gleam's 10% is refunded too
+//                     (the default: the customer gets back what they paid, and nobody keeps money for that part)
+//   who = 'gleam'     Gleam pays the refund out of its own balance; the detailer keeps what they were paid
+
+const REFUNDABLE = ['paid', 'partially_refunded'];
+export const refundLeft = v => Math.max(0, Math.round(((Number(v.amountPaid) || 0) - (Number(v.refundedAmount) || 0)) * 100) / 100);
+
+/** Refunds part or all of a paid booking. amount in dollars (empty = everything left). Returns { ok } or { error }. */
+export async function refundBooking(id, v, { amount, who = 'detailer', by = '' } = {}) {
+  if (!REFUNDABLE.includes(v.paymentStatus) || !v.paymentIntentId) return { error: 'not_paid' };
+  const left = refundLeft(v);
+  const dollars = amount === undefined || amount === null || amount === '' ? left : Math.round(Number(amount) * 100) / 100;
+  if (!(dollars > 0) || dollars > left) return { error: 'amount', left };
+  const n = (Array.isArray(v.refunds) ? v.refunds.length : 0) + 1;
+  const r = await stripe('/refunds', {
+    payment_intent: v.paymentIntentId, amount: cents(dollars), reason: 'requested_by_customer',
+    reverse_transfer: who === 'detailer' ? true : undefined, refund_application_fee: who === 'detailer' ? true : undefined,
+    metadata: { bookingId: id, who, by },
+  }, { idem: 'refund-' + id + '-' + n });
+  if (r.error) return { error: 'stripe', message: r.error.message };
+  const refunds = [...(Array.isArray(v.refunds) ? v.refunds : []), { id: r.id, amount: dollars, who, by, at: new Date().toISOString() }];
+  const refundedAmount = Math.round(((Number(v.refundedAmount) || 0) + dollars) * 100) / 100;
+  await replaceItem('BookingRequests', id, { ...v, refunds, refundedAmount,
+    paymentStatus: refundedAmount >= (Number(v.amountPaid) || 0) ? 'refunded' : 'partially_refunded' });
+  return { ok: true, refunded: dollars };
+}
+
+/** Webhook charge.refunded: also catches refunds made straight from the Stripe Dashboard. */
+export async function recordRefunds(id, v, charge) {
+  const total = (charge.amount_refunded || 0) / 100;
+  if (!(total > (Number(v.refundedAmount) || 0))) return;
+  await replaceItem('BookingRequests', id, { ...v, refundedAmount: total,
+    paymentStatus: charge.refunded || total >= (Number(v.amountPaid) || 0) ? 'refunded' : 'partially_refunded' });
+}
+
+/** Webhook charge.dispute.*: keeps the chargeback's state on the booking. */
+export async function recordDispute(id, v, d) {
+  await replaceItem('BookingRequests', id, { ...v, disputeId: d.id, disputeStatus: d.status, disputeReason: d.reason || '',
+    disputeAmount: (d.amount || 0) / 100, disputeDueBy: d.evidence_details && d.evidence_details.due_by ? new Date(d.evidence_details.due_by * 1000).toISOString() : (v.disputeDueBy || '') });
+}
+
+/**
+ * After a chargeback the money comes out of Gleam's balance. This pulls the detailer's share back from them,
+ * for disputes about the detailer's work. Only what's still with the detailer is taken, once per booking.
+ */
+export async function recoverFromDetailer(id, v, by = '') {
+  if (!v.disputeId || !v.paymentIntentId) return { error: 'no_dispute' };
+  if (v.disputeRecovered) return { error: 'already' };
+  const pi = await stripe('/payment_intents/' + v.paymentIntentId, { expand: ['latest_charge'] }, { method: 'GET' });
+  const tr = pi.latest_charge && pi.latest_charge.transfer;
+  if (!tr) return { error: 'no_transfer' };
+  const transfer = typeof tr === 'string' ? await stripe('/transfers/' + tr, {}, { method: 'GET' }) : tr;
+  const left = (transfer.amount || 0) - (transfer.amount_reversed || 0);
+  if (!(left > 0)) return { error: 'nothing_left' };
+  const rev = await stripe('/transfers/' + transfer.id + '/reversals', { amount: left, metadata: { bookingId: id, disputeId: v.disputeId, by } },
+    { idem: 'recover-' + id + '-' + v.disputeId });
+  await replaceItem('BookingRequests', id, { ...v, disputeRecovered: left / 100, disputeRecoveredAt: new Date().toISOString(), disputeRecoveredBy: by, disputeReversalId: rev.id });
+  return { ok: true, recovered: left / 100 };
+}
+
+/** The booking a payment belongs to, found by its PaymentIntent (works for Dashboard refunds too). */
+export async function bookingByPayment(paymentIntentId) {
+  if (!paymentIntentId) return null;
+  const [x] = await queryItems('BookingRequests', { filter: { paymentIntentId: String(paymentIntentId) }, paging: { limit: 1 } });
+  return x ? { id: x.id, v: x.data || {} } : null;
 }

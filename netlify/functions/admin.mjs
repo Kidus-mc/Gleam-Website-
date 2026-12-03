@@ -2,6 +2,8 @@
 // Only people in the admin-only "TeamRoles" list (owner, co-owner) get past the first check.
 import { handle, memberFrom, sameOrigin, json, teamRole, isId, queryItems, getItem, insertItem, replaceItem, removeItem } from '../lib/wix.mjs';
 import { sendEmail, adminEmail } from '../lib/notify.mjs';
+import { stripeOn } from '../lib/stripe.mjs';
+import { refundBooking, recoverFromDetailer } from '../lib/payments.mjs';
 
 // Fields copied from an application to the public listing. Contact details (email, phone, home address) never are.
 const PUBLIC = ['name', 'about', 'city', 'state', 'zip', 'radiusMiles', 'priceExterior', 'priceInterior', 'priceFull', 'priceAddons',
@@ -72,6 +74,21 @@ export default handle(async req => {
     const v = await getItem('BookingRequests', id);
     await replaceItem('BookingRequests', id, { ...v, [field]: new Date().toISOString(), [field + 'By']: member.email });
     return json(200, { ok: true });
+  }
+  // Money back to a customer. who: 'detailer' (their share and Gleam's fee are pulled back) or 'gleam' (Gleam pays it).
+  // amount: dollars, or empty for everything not yet refunded. Stripe's own explanation comes back if it says no.
+  if (b.action === 'refund' || b.action === 'recover') {
+    if (!stripeOn()) return json(409, { error: 'payments_off' });
+    const v = await getItem('BookingRequests', id);
+    try {
+      const r = b.action === 'refund'
+        ? await refundBooking(id, v, { amount: b.amount, who: b.who === 'gleam' ? 'gleam' : 'detailer', by: member.email })
+        : await recoverFromDetailer(id, v, member.email);
+      return json(r.ok ? 200 : 409, r);
+    } catch (e) {
+      if (e.code === 'stripe_error' || e.code === 'stripe_unreachable') return json(409, { error: 'stripe', message: e.stripeMessage || 'Stripe didn’t answer. Check the Stripe Dashboard before trying again.' });
+      throw e;
+    }
   }
   if (b.action === 'booking_status') {
     if (!BOOKING.includes(b.status)) return json(400, { error: 'status' });
