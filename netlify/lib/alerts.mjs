@@ -22,10 +22,10 @@ export async function bookingAlerts(ctx, v, d) {
     'Who: ' + v.customerName + ' · ' + v.phone + (v.email ? ' · ' + v.email : ''),
     'When: ' + when,
     'Where: ' + where, 'Map: ' + map,
-    'Job: ' + what + ' · ' + money(total), pay, v.notes ? 'Notes: ' + v.notes : '', '',
+    'Job: ' + what + ' · ' + money(total), v.discount > 0 ? 'Your promotion: ' + v.promoLabel + ' (saved them ' + money(v.discount) + ')' : '', pay, v.notes ? 'Notes: ' + v.notes : '', '',
     'Call or text ' + String(v.customerName).split(/\s+/)[0] + ' to agree on the time, then tap Confirm on your Gleam dashboard: allgleam.netlify.app/dashboard.html'].filter((l, i, a) => l !== '' || a[i - 1] !== '');
   const sms = 'Gleam: New booking!\nWho: ' + v.customerName + ', ' + v.phone + '\nWhen: ' + when + '\nWhere: ' + where + '\n' + map +
-    '\nJob: ' + what + ' ' + money(total) + (paid ? ' (card on file)' : '') + '\nConfirm or decline: allgleam.netlify.app/dashboard.html';
+    '\nJob: ' + what + ' ' + money(total) + (v.discount > 0 ? ' after your promo' : '') + (paid ? ' (card on file)' : '') + '\nConfirm or decline: allgleam.netlify.app/dashboard.html';
   const c = await detailerContact(d);
   await quietly(ctx, [
     sendEmail(c.email, 'New booking: ' + v.customerName + ', ' + (v.preferredTime || 'flexible time'), lines),

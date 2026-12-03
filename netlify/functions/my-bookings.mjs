@@ -12,7 +12,7 @@ export default handle(async req => {
   const items = found.map(x => {
     const v = x.data || {};
     return { _id: x.id, _createdDate: v._createdDate, detailerId: v.detailerId || '', detailerName: v.detailerName, package: v.package, addons: v.addons,
-      preferredTime: v.preferredTime, status: v.status, total: v.total, price: v.price,
+      preferredTime: v.preferredTime, status: v.status, total: v.total, price: v.price, discount: Number(v.discount) || 0, promoLabel: v.promoLabel || '',
       serviceType: v.serviceType || 'mobile', shopName: v.shopName || '', shopAddress: v.shopAddress || '',
       payment: v.paymentStatus || 'in_person', tip: v.tip || 0, amountPaid: v.amountPaid || 0, chargeDueAt: v.chargeDueAt || '', donePhotos: Array.isArray(v.donePhotos) ? v.donePhotos : [] };
   });

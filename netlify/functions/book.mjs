@@ -5,6 +5,7 @@ import { bookingAlerts } from '../lib/alerts.mjs';
 import { SLOTS, openAt, takenSlots } from '../lib/slots.mjs';
 import { stripeOn, publishableKey } from '../lib/stripe.mjs';
 import { payAccountFor, customerFor, startCardSetup } from '../lib/payments.mjs';
+import { P, today, firstTimeWith } from '../lib/promos.mjs';
 
 const PRICE_KEY = { exterior: 'priceExterior', interior: 'priceInterior', full: 'priceFull' };
 const NAMES = { exterior: 'Exterior', interior: 'Interior', full: 'Full Detail', addons: 'Add-ons' };
@@ -57,7 +58,12 @@ export default handle(async (req, ctx) => {
   if (pkg !== 'addons') { base = +d[PRICE_KEY[pkg]]; if (!(base > 0)) return json(400, { error: 'not_offered' }); }
   else if (!picked.length) return json(400, { error: 'pick_addon' });
   const subtotal = r2(base + picked.reduce((s, a) => s + +a.price, 0));
-  const serviceFee = r2(subtotal * FEE_RATE), total = r2(subtotal + serviceFee);
+  // The detailer's own promotion, if one fits (the best one; they don't stack).
+  const promos = P.live(d.promos, today());
+  const firstTime = promos.some(p => p.first) ? await firstTimeWith(member, detailerId) : null;
+  const deal = P.best(promos, { pkg, subtotal, date: preferredDate, today: today(), firstTime });
+  const discount = deal ? deal.off : 0;
+  const serviceFee = r2((subtotal - discount) * FEE_RATE), total = r2(subtotal - discount + serviceFee);
 
   if (await recentCount('BookingRequests', member.id, 3600_000, MAX_PER_HOUR) >= MAX_PER_HOUR) return json(429, { error: 'too_many' });
 
@@ -76,7 +82,7 @@ export default handle(async (req, ctx) => {
     serviceType, ...(serviceType === 'shop' ? { shopName: String(d.shopName || ''), shopAddress } : {}),
     package: NAMES[pkg], detailerId, detailerName: String(d.name || ''),
     price: base, addons: picked.map(a => a.name + ' ' + money(+a.price)).join(' · '),
-    subtotal, serviceFee, total, status: 'new', memberId: member.id, memberEmail: member.email, checkedBy: 'server',
+    subtotal, ...(deal ? { discount, promoId: deal.promo.id, promoLabel: P.label(deal.promo, { noEnd: true }) } : {}), serviceFee, total, status: 'new', memberId: member.id, memberEmail: member.email, checkedBy: 'server',
     paymentStatus: payAccount ? 'awaiting_card' : 'in_person',
   };
   if (payAccount) { v.payAccount = payAccount; v.stripeCustomerId = await customerFor(member); }
@@ -84,10 +90,10 @@ export default handle(async (req, ctx) => {
   if (payAccount) {
     const id = made.dataItem.id;
     const clientSecret = await startCardSetup(id, v);
-    return json(200, { ok: true, total, pay: { bookingId: id, clientSecret, publishableKey: publishableKey() } });
+    return json(200, { ok: true, total, discount, pay: { bookingId: id, clientSecret, publishableKey: publishableKey() } });
   }
   await bookingAlerts(ctx, v, d);   // a failed alert never fails the booking
-  return json(200, { ok: true, total });
+  return json(200, { ok: true, total, discount });
 });
 
 export const config = { path: '/api/book' };

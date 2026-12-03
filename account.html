@@ -204,6 +204,7 @@ function renderBookings(list){
     return '<li><span class="t">' + esc(b.package || 'Detail') + (b.addons ? ' + ' + esc(b.addons) : '') + '</span>' +
       '<span class="p">' + (typeof amount === 'number' && amount > 0 ? money(amount) : '') + '</span>' +
       '<span class="s">' + bits + '</span>' + statusLine +
+      (b.discount > 0 ? '<span class="s">Deal: ' + esc(b.promoLabel) + ' · you saved ' + money(b.discount) + '</span>' : '') +
       (b.status === 'completed' && b.detailerId ? '<span class="s"><a href="' + againUrl(b) + '">Book ' + esc(String(b.detailerName || 'them').split(/\s+/)[0]) + ' again</a></span>' : '') +
       (b.serviceType === 'shop' && b.shopAddress ? '<span class="s">At the shop: ' + esc([b.shopName, b.shopAddress].filter(Boolean).join(', ')) + ' · <a href="' + dirUrl(b) + '" target="_blank" rel="noopener">Directions</a></span>' : '') +
       (Array.isArray(b.donePhotos) && b.donePhotos.length ? '<span class="s">Photos from ' + esc(String(b.detailerName || 'your detailer').split(/\s+/)[0]) + '</span><ul class="jobphs">' + b.donePhotos.filter(u => /^https:\/\/static\.wixstatic\.com\//.test(u)).map((u, i) => '<li><a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="Photo of your finished car ' + (i + 1) + '" loading="lazy"></a></li>').join('') + '</ul>' : '') +

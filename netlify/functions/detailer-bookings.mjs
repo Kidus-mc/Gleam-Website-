@@ -29,7 +29,7 @@ export default handle(async (req, ctx) => {
     const items = found.filter(x => sent(x.data || {})).map(x => {
       const v = x.data || {};
       const viaGleam = !!v.paymentStatus && v.paymentStatus !== 'in_person';
-      return { _id: x.id, _createdDate: v._createdDate, listing: v.detailerName, package: v.package, addons: v.addons, total: v.total,
+      return { _id: x.id, _createdDate: v._createdDate, listing: v.detailerName, package: v.package, addons: v.addons, total: v.total, discount: Number(v.discount) || 0, promoLabel: v.promoLabel || '',
         preferredTime: v.preferredTime, preferredDate: v.preferredDate || '', preferredSlot: v.preferredSlot || '', status: v.status || 'new', serviceType: v.serviceType || 'mobile',
         customerName: v.customerName, phone: v.phone, email: v.email, address: v.address, zip: v.zip, notes: v.notes, shopName: v.shopName, shopAddress: v.shopAddress || '', statusChangedAt: v.statusChangedAt || '', donePhotos: Array.isArray(v.donePhotos) ? v.donePhotos : [],
         payment: viaGleam ? v.paymentStatus : 'in_person', tip: v.tip || 0,

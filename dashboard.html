@@ -90,6 +90,31 @@
 details.past{margin-top:12px}
 .hours{margin-top:16px;border:1px solid var(--line-strong);border-radius:12px;padding:18px;background:var(--surface)}
 .hours h3{margin-top:24px;font-size:17px;font-weight:600}
+.promos{list-style:none;display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.promos:empty{display:none}
+.promos li{border:1px solid var(--line-strong);border-radius:12px;padding:14px 16px;background:var(--surface);display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.promos li.off{opacity:0.6}
+.promos .txt{flex:1 1 16rem;font-size:15px;line-height:1.45}
+.promos .txt small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.promos .acts{display:flex;gap:6px;flex-wrap:wrap}
+.promos button,.chips button,.seg button{min-height:40px;padding:0 14px;border-radius:9999px;border:1px solid var(--line-strong);background:none;color:var(--foreground);font:inherit;font-size:13px;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button[aria-pressed=true],.seg button[aria-checked=true]{background:var(--foreground);border-color:var(--foreground);color:var(--background)}
+.pf{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.pf .lab{font-size:14px;font-weight:600}
+.pf .hint{font-size:13px;color:var(--muted)}
+.pv{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;gap:6px}
+#promoEd input[type=number],#promoEd input[type=text],#promoEd input[type=date]{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line-strong);background:var(--background);color:var(--foreground);font:inherit;font-size:16px;color-scheme:dark}
+[data-theme=light] #promoEd input{color-scheme:light}
+#pVal{width:6.5rem}
+#pMin{width:6rem;margin-left:4px}
+#pNote{max-width:24rem}
+.pchk{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:15px;flex-wrap:wrap}
+.pchk input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.pmin{display:inline-flex;align-items:center}
+.preview{margin-top:18px;padding:12px 14px;border-radius:10px;border:1px dashed var(--line-strong);font-size:15px;display:flex;flex-direction:column;gap:4px}
+.preview span{font-size:12px;text-transform:uppercase;letter-spacing:0.12em;color:var(--muted);font-weight:600}
 .quick,.off,.offs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .quick button,.off button,.offs button,.grid button{min-height:40px;padding:0 14px;border-radius:9999px;border:1px solid var(--line-strong);background:none;color:var(--foreground);font:inherit;font-size:13px;cursor:pointer}
 .grid{margin-top:16px;display:flex;flex-direction:column;gap:10px}
@@ -155,6 +180,28 @@ details.past summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
           <p class="err" id="hoursErr" role="alert"></p>
         </div>
       </section>
+      <section class="sec" aria-labelledby="hPromo">
+        <h2 id="hPromo">Your deals</h2>
+        <p class="sub">Run your own promotions, your way. Customers see them on your profile when they book, and the discount comes off their total automatically. If a booking fits more than one deal, it gets the one that saves the most.</p>
+        <ul class="promos" id="promoList"></ul>
+        <div class="dash-actions" id="promoBtns"><button type="button" class="ghost" id="promoAdd">Add a deal</button></div>
+        <div class="hours" id="promoEd" hidden>
+          <h3 id="pTitle" tabindex="-1" style="margin-top:0">New deal</h3>
+          <div class="pf">
+            <span class="lab">Discount</span>
+            <div class="pv"><input type="number" id="pVal" inputmode="decimal" min="1" step="1" value="15" aria-label="Discount amount"><div class="seg" role="radiogroup" aria-label="Discount type"><button type="button" role="radio" data-kind="percent" aria-checked="true">% off</button><button type="button" role="radio" data-kind="amount" aria-checked="false">$ off</button></div></div>
+          </div>
+          <label class="pchk"><input type="checkbox" id="pMinOn"> Only when the booking is at least <span class="pmin">$<input type="number" id="pMin" inputmode="decimal" min="1" step="1" value="200" aria-label="Minimum booking amount"></span></label>
+          <div class="pf"><span class="lab">Services</span><div class="chips" id="pPk" role="group" aria-label="Services"></div><span class="hint">None picked = every service.</span></div>
+          <div class="pf"><span class="lab">Days</span><div class="chips" id="pDays" role="group" aria-label="Days"></div><span class="hint">None picked = any day.</span></div>
+          <label class="pchk"><input type="checkbox" id="pFirst"> Only a customer’s first booking with you</label>
+          <div class="pf"><label class="lab" for="pEnds">Ends on (optional)</label><input type="date" id="pEnds"></div>
+          <div class="pf"><label class="lab" for="pNote">Name it (optional)</label><input type="text" id="pNote" maxlength="60" placeholder="e.g. Holiday special"></div>
+          <p class="preview"><span>Customers see</span><b id="pPrev"></b></p>
+          <div class="dash-actions"><button type="button" class="pill" id="pSave">Save deal</button><button type="button" class="ghost" id="pCancel">Cancel</button></div>
+          <p class="err" id="pErr" role="alert"></p>
+        </div>
+      </section>
       <section class="sec" aria-labelledby="hNew">
         <h2 id="hNew">New requests</h2>
         <p class="sub">Call or text the customer to agree on the time, then tap Confirm. If you can’t make it, tap Decline and they’ll be told right away.</p>
@@ -172,6 +219,7 @@ details.past summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     </section>
   </div>
 </main>
+<script src="/js/gleam-promos.js"></script>
 <script type="module">
 import { subscribeMember, getMemberState, api } from '/js/gleam-auth.js';
 const $ = id => document.getElementById(id);
@@ -232,6 +280,7 @@ function card(j){
     '<dt>Where</dt><dd>' + place + '</dd>' +
     (j.notes ? '<dt>Notes</dt><dd>“' + esc(j.notes) + '”</dd>' : '') +
     (open ? '' : '<dt>Status</dt><dd>' + esc(label) + '</dd>') + '</dl>' +
+    (j.discount > 0 ? '<p class="pay">Your deal: ' + esc(j.promoLabel) + ' · they saved ' + money(j.discount) + '</p>' : '') +
     '<p class="pay">' + esc(payLine(j)) + '</p>' +
     (j.donePhotos && j.donePhotos.length ? '<ul class="phs donephs" aria-label="Your photos of this job">' + j.donePhotos.map((u, i) => '<li><a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="Finished job photo ' + (i + 1) + '" loading="lazy"></a></li>').join('') + '</ul>' : '') +
     (open && FIN === j._id ? finishPanel(j) : open ? '<div class="row">' + (tel ? '<a class="call" href="tel:' + tel + '">Call</a><a class="call" href="sms:' + tel + '">Text</a>' : '') + btns + '</div>' : '') +
@@ -364,6 +413,82 @@ $('hoursSave').addEventListener('click', async () => {
   finally { btn.disabled = false; }
 });
 
+// ---------- your deals ----------
+const PR = window.GleamPromos;
+let PROMOS = null, PE = null, PBUSY = false;
+const isoToday = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function drawPromos(){
+  const t = isoToday();
+  $('promoList').innerHTML = (PROMOS || []).map((p, i) => {
+    const ended = p.ends && p.ends < t, off = !p.on || ended;
+    return '<li class="' + (off ? 'off' : '') + '"><div class="txt">' + esc(PR.label(p)) + '<small>' + (ended ? 'Ended, customers don’t see it' : p.on ? 'Live: customers see this' : 'Paused: customers don’t see it') + '</small></div>' +
+      '<div class="acts">' + (ended ? '' : '<button type="button" data-pon="' + i + '">' + (p.on ? 'Pause' : 'Turn on') + '</button>') +
+      '<button type="button" data-ped="' + i + '">Edit</button><button type="button" data-pdel="' + i + '" aria-label="Delete deal: ' + esc(PR.short(p)) + '">Delete</button></div></li>';
+  }).join('');
+  const full = (PROMOS || []).length >= PR.MAX;
+  $('promoAdd').disabled = full; $('promoAdd').textContent = full ? 'You have ' + PR.MAX + ' deals (the most)' : (PROMOS || []).length ? 'Add another deal' : 'Add a deal';
+}
+async function loadPromos(){
+  try { const r = await api('/api/promos'); PROMOS = r.promos || []; drawPromos(); } catch (e) { PROMOS = null; }
+}
+async function savePromos(list){
+  const r = await api('/api/promos', { method: 'POST', body: { promos: list } });
+  PROMOS = r.promos || []; drawPromos();
+}
+function edPromo(){
+  const kind = $('promoEd').querySelector('[data-kind][aria-checked=true]').dataset.kind;
+  return { id: PE.id || '', on: PE.on !== false, kind, value: +$('pVal').value, min: $('pMinOn').checked ? +$('pMin').value : 0,
+    pk: [...$('pPk').querySelectorAll('[aria-pressed=true]')].map(b => b.dataset.pk),
+    days: [...$('pDays').querySelectorAll('[aria-pressed=true]')].map(b => +b.dataset.d),
+    first: $('pFirst').checked, ends: $('pEnds').value, note: $('pNote').value };
+}
+function previewPromo(){
+  const p = edPromo(), c = PR.clean([p])[0];
+  $('pPrev').textContent = c ? PR.label(c) : p.kind === 'percent' ? 'Enter a discount from 1% to 90%.' : 'Enter a discount from $1 to $1,000.';
+  $('pMin').disabled = !$('pMinOn').checked;
+  return c;
+}
+function openPromo(p){
+  PE = p || { kind: 'percent', value: 15, min: 0, pk: [], days: [], first: false, ends: '', note: '', on: true };
+  $('pTitle').textContent = p ? 'Edit deal' : 'New deal';
+  $('promoEd').querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.kind === PE.kind)));
+  $('pVal').value = PE.value; $('pMinOn').checked = PE.min > 0; $('pMin').value = PE.min > 0 ? PE.min : 200;
+  $('pPk').innerHTML = PR.PK.map(k => '<button type="button" data-pk="' + k + '" aria-pressed="' + PE.pk.includes(k) + '">' + PR.PK_NAME[k] + '</button>').join('');
+  $('pDays').innerHTML = [1,2,3,4,5,6,0].map(d => '<button type="button" data-d="' + d + '" aria-pressed="' + PE.days.includes(d) + '">' + PR.DAY[d] + '</button>').join('');
+  $('pFirst').checked = !!PE.first; $('pEnds').value = PE.ends || ''; $('pEnds').min = isoToday(); $('pNote').value = PE.note || '';
+  $('pErr').textContent = ''; $('promoEd').hidden = false; $('promoBtns').hidden = true; previewPromo(); $('pTitle').focus();
+}
+const closePromo = () => { $('promoEd').hidden = true; $('promoBtns').hidden = false; PE = null; };
+$('promoAdd').addEventListener('click', () => openPromo(null));
+$('pCancel').addEventListener('click', closePromo);
+$('promoEd').addEventListener('input', previewPromo);
+$('promoEd').addEventListener('click', e => {
+  const k = e.target.closest('[data-kind]'); if (k) { $('promoEd').querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-checked', String(b === k))); $('pVal').step = k.dataset.kind === 'amount' ? '0.01' : '1'; previewPromo(); return; }
+  const t = e.target.closest('[data-pk],[data-d]'); if (t) { t.setAttribute('aria-pressed', String(t.getAttribute('aria-pressed') !== 'true')); previewPromo(); }
+});
+$('pSave').addEventListener('click', async () => {
+  const c = previewPromo();
+  if (!c) { $('pErr').textContent = $('pPrev').textContent; $('pVal').focus(); return; }
+  if ($('pMinOn').checked && !(+$('pMin').value > 0)) { $('pErr').textContent = 'Enter the smallest booking amount for this deal.'; $('pMin').focus(); return; }
+  const list = [...(PROMOS || [])], i = PE.id ? list.findIndex(x => x.id === PE.id) : -1;
+  i >= 0 ? (list[i] = c) : list.push(c);
+  $('pSave').disabled = true; $('pErr').textContent = '';
+  try { await savePromos(list); closePromo(); }
+  catch (e) { $('pErr').textContent = 'Your deal didn’t save. Check your connection and try again.'; }
+  finally { $('pSave').disabled = false; }
+});
+$('promoList').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || PBUSY) return;
+  if (b.dataset.ped != null) return openPromo(PROMOS[+b.dataset.ped]);
+  const list = PROMOS.map(p => ({ ...p }));
+  if (b.dataset.pon != null) list[+b.dataset.pon].on = !list[+b.dataset.pon].on;
+  else if (b.dataset.pdel != null) { if (!confirm('Delete this deal? Customers stop seeing it right away.')) return; list.splice(+b.dataset.pdel, 1); }
+  else return;
+  PBUSY = true; b.disabled = true;
+  try { await savePromos(list); } catch (x) { b.disabled = false; alert('That didn’t save. Check your connection and try again.'); }
+  finally { PBUSY = false; }
+});
+
 let busy = false;
 async function load(){
   if (busy || document.querySelector('.job button[disabled]')) return; busy = true;
@@ -374,6 +499,7 @@ async function load(){
     $('dNot').hidden = true; $('dMain').hidden = false;
     JOBS = r.items || []; render();
     if (!SLOTS.length) loadHours();
+    if (!PROMOS) loadPromos();
   } catch (e) {
     $('dLoading').hidden = false; $('dLoading').textContent = 'We couldn’t load your bookings. Check your connection and tap Refresh.';
   } finally { busy = false; }
