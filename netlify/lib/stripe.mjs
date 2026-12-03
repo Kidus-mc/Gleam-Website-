@@ -4,7 +4,10 @@
 //
 //   STRIPE_SECRET_KEY        from dashboard.stripe.com → Developers → API keys (sk_test_… while testing)
 //   STRIPE_PUBLISHABLE_KEY   same page (pk_test_…); public, sent to the booking page
-//   STRIPE_WEBHOOK_SECRET    from Developers → Webhooks → your endpoint (whsec_…)
+//   STRIPE_WEBHOOK_SECRET          from Developers → Webhooks → the "Your account" endpoint (whsec_…)
+//   STRIPE_CONNECT_WEBHOOK_SECRET  same page → the "Connected accounts" endpoint (whsec_…). Stripe signs
+//                                  events about detailers' accounts (account.updated) with this one.
+//   Both endpoints use the same address: https://allgleam.netlify.app/api/stripe-webhook
 //
 // How money moves: the customer's card is saved when they book. After the detailer marks the job done,
 // one charge (price + tip) is made on Gleam's Stripe account and sent on to the detailer's own Stripe
@@ -41,16 +44,27 @@ export async function stripe(path, params, { method = 'POST', idem } = {}) {
   if (method === 'GET') { const q = form(params).toString(); if (q) url += '?' + q; }
   else { headers['Content-Type'] = 'application/x-www-form-urlencoded'; body = form(params).toString(); }
   if (idem) headers['Idempotency-Key'] = idem;
-  const r = await fetch(url, { method, headers, body });
+  let r;
+  try { r = await fetch(url, { method, headers, body }); }
+  catch (e) { throw Object.assign(fail(502, 'stripe_unreachable'), { stripeStatus: 0, stripeMessage: '' }); }
   const d = await r.json().catch(() => ({}));
   if (r.ok) return d;
   if (r.status === 402 && d.error) return { error: d.error };   // declined card etc.
-  throw fail(502, 'stripe_error');
+  // Anything else (bad request, not enough balance, Stripe down) throws. stripeMessage is Stripe's own
+  // explanation, safe to show on the owner page; status 0 = no answer, so the request may still have gone through.
+  throw Object.assign(fail(502, 'stripe_error'), { stripeStatus: r.status, stripeMessage: (d.error && d.error.message) || '' });
 }
 
 /** Checks a webhook's Stripe-Signature header. Returns the event, or null if it isn't from Stripe. */
 export async function verifyWebhook(payload, header) {
-  const secret = env('STRIPE_WEBHOOK_SECRET');
+  for (const name of ['STRIPE_WEBHOOK_SECRET', 'STRIPE_CONNECT_WEBHOOK_SECRET']) {
+    const ev = await verifyWith(env(name), payload, header);
+    if (ev) return ev;
+  }
+  return null;
+}
+
+async function verifyWith(secret, payload, header) {
   if (!secret || !header) return null;
   const parts = Object.fromEntries(header.split(',').map(p => p.split('=')).filter(p => p.length === 2).map(([k, v]) => [k, v]));
   const sigs = header.split(',').filter(p => p.startsWith('v1=')).map(p => p.slice(3));

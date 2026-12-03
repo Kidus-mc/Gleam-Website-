@@ -35,3 +35,13 @@ Plain static site (HTML, CSS, JS) with no build step, plus a few Netlify functio
 - `netlify/functions/health.mjs`: says whether the server is set up.
 
 Needs one Netlify environment variable: `WIX_CLIENT_SECRET` (Wix → Settings → Headless Settings → client → Generate Client Secret). Never put it in the code.
+
+## Payments (Stripe)
+
+Customers save a card when they book and are charged after the job; detailers get paid through Stripe Express accounts, minus Gleam's 10% (never of the tip). Everything is in `netlify/lib/stripe.mjs` and `netlify/lib/payments.mjs`, and switches on once these Netlify environment variables exist (use `sk_test_…` / `pk_test_…` keys while testing):
+
+- `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`: Stripe Dashboard → Developers → API keys.
+- `STRIPE_WEBHOOK_SECRET`: Developers → Webhooks → endpoint `https://allgleam.netlify.app/api/stripe-webhook` listening to **Your account** events: `setup_intent.succeeded`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.processing`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`.
+- `STRIPE_CONNECT_WEBHOOK_SECRET`: a second endpoint at the same address listening to **Connected accounts** events: `account.updated`.
+
+Refunds and chargebacks are handled on the owner page (`admin.html`): **Refund…** either pulls the detailer's share and Gleam's fee back, or has Gleam pay it; **Take back from detailer** recovers the detailer's share after a chargeback about their work. Chargebacks are emailed to `ADMIN_EMAIL`; answer them in the Stripe Dashboard before the due date.

@@ -261,6 +261,8 @@ const mapUrl = q => (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? 'h
 function payLine(j){
   if (j.payment === 'in_person' || !j.payment) return 'The customer pays you directly when the job is done';
   if (j.payment === 'paid') return 'Paid through Gleam · you get ' + money(j.youGet) + (j.tip > 0 ? ' (includes ' + money(j.tip) + ' tip)' : '');
+  if (j.payment === 'refunded') return 'Refunded to the customer';
+  if (j.payment === 'partially_refunded') return 'Paid through Gleam · partly refunded to the customer';
   if (j.payment === 'failed') return 'The customer’s card was declined. We’ve asked them to pay in their Gleam account.';
   if (j.payment === 'processing') return 'Payment processing';
   return 'Card on file · charged when you tap Mark done · you get ' + money(j.youGet) + ' + any tip';
