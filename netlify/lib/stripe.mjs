@@ -4,7 +4,9 @@
 //
 //   STRIPE_SECRET_KEY        from dashboard.stripe.com → Developers → API keys (sk_test_… while testing)
 //   STRIPE_PUBLISHABLE_KEY   same page (pk_test_…); public, sent to the booking page
-//   STRIPE_WEBHOOK_SECRET    from Developers → Webhooks → your endpoint (whsec_…)
+//   STRIPE_WEBHOOK_SECRET    from Workbench → Webhooks → the "Your account" destination (whsec_…)
+//   STRIPE_CONNECT_WEBHOOK_SECRET  the "Connected accounts" destination's secret (whsec_…), for detailer
+//                            payout status (account.updated). Both destinations point at /api/stripe-webhook.
 //
 // How money moves: the customer's card is saved when they book. After the detailer marks the job done,
 // one charge (price + tip) is made on Gleam's Stripe account and sent on to the detailer's own Stripe
@@ -50,16 +52,20 @@ export async function stripe(path, params, { method = 'POST', idem } = {}) {
 
 /** Checks a webhook's Stripe-Signature header. Returns the event, or null if it isn't from Stripe. */
 export async function verifyWebhook(payload, header) {
-  const secret = env('STRIPE_WEBHOOK_SECRET');
-  if (!secret || !header) return null;
+  const secrets = [env('STRIPE_WEBHOOK_SECRET'), env('STRIPE_CONNECT_WEBHOOK_SECRET')].filter(Boolean);
+  if (!secrets.length || !header) return null;
   const parts = Object.fromEntries(header.split(',').map(p => p.split('=')).filter(p => p.length === 2).map(([k, v]) => [k, v]));
   const sigs = header.split(',').filter(p => p.startsWith('v1=')).map(p => p.slice(3));
   const t = Number(parts.t);
   if (!t || !sigs.length || Math.abs(Date.now() / 1000 - t) > 300) return null;
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(t + '.' + payload)));
-  const hex = [...mac].map(b => b.toString(16).padStart(2, '0')).join('');
-  const same = s => s.length === hex.length && [...s].reduce((acc, c, i) => acc | (c.charCodeAt(0) ^ hex.charCodeAt(i)), 0) === 0;
-  if (!sigs.some(same)) return null;
+  let ok = false;
+  for (const secret of secrets) {
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(t + '.' + payload)));
+    const hex = [...mac].map(b => b.toString(16).padStart(2, '0')).join('');
+    const same = s => s.length === hex.length && [...s].reduce((acc, c, i) => acc | (c.charCodeAt(0) ^ hex.charCodeAt(i)), 0) === 0;
+    if (sigs.some(same)) { ok = true; break; }
+  }
+  if (!ok) return null;
   try { return JSON.parse(payload); } catch { return null; }
 }
