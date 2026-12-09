@@ -1,5 +1,5 @@
 // Saves a detailer application for the logged-in member. Only known fields are kept.
-import { handle, memberFrom, sameOrigin, json, clip, LINK, isEmail, insertItem, recentCount } from '../lib/wix.mjs';
+import { handle, memberFrom, sameOrigin, json, clip, LINK, isEmail, insertItem, recentCount, keptInFirst, settleOrUndo } from '../lib/wix.mjs';
 
 const MAX_PER_DAY = 3;
 const price = v => { const n = Math.round(Number(v) * 100) / 100; return n > 0 && n <= 5000 ? n : undefined; };
@@ -42,7 +42,12 @@ export default handle(async req => {
   if (await recentCount('DetailerApplications', member.id, 86400_000, MAX_PER_DAY) >= MAX_PER_DAY) return json(429, { error: 'too_many' });
 
   for (const k of Object.keys(d)) if (d[k] === undefined || d[k] === '') delete d[k];
-  await insertItem('DetailerApplications', { ...d, status: 'pending', memberId: member.id, memberEmail: member.email });
+  const made = await insertItem('DetailerApplications', { ...d, status: 'pending', memberId: member.id, memberEmail: member.email });
+  // Same-moment duplicates (double taps, bots) all pass the count above; keep only the first MAX_PER_DAY.
+  const since = new Date(Date.now() - 86400_000).toISOString();
+  const id = made.dataItem.id;
+  if (!(await settleOrUndo('DetailerApplications', id, () => keptInFirst('DetailerApplications', { memberId: member.id, _createdDate: { $gt: { $date: since } } }, id, MAX_PER_DAY))))
+    return json(429, { error: 'too_many' });
   return json(200, { ok: true });
 });
 

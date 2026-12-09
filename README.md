@@ -33,5 +33,11 @@ Plain static site (HTML, CSS, JS) with no build step, plus a few Netlify functio
 - `netlify/functions/my-application.mjs`: the member's latest application and whether it's live.
 - `netlify/functions/upload-url.mjs`: one-time photo upload links for logged-in detailers.
 - `netlify/functions/health.mjs`: says whether the server is set up.
+- `netlify/functions/watchdog.mjs`: every 5 minutes checks the site, Wix and Supabase; emails ADMIN_EMAIL if one is down.
+- `netlify/functions/report.mjs`: the login pages report sign-up/login failures that happen in the browser (e.g. Supabase email limits); emails ADMIN_EMAIL.
+- `netlify/lib/ops.mjs`: the "something broke" emails (one per problem every 10 minutes at most, 20 a day per server). Any 5xx from a function sends one.
+- `netlify/edge-functions/rate-limit-api.js` / `rate-limit-writes.js`: Netlify rate limits per IP: 200 API calls a minute, 30 saves a minute. These use both of the 2 code-based rate-limit rules the Free plan allows.
+
+Under load: one shared Wix login per server, Wix reads retried on busy/temporary errors, new items carry a `saveKey` so a failed save can be checked and retried without duplicates, and bookings/applications are re-checked right after saving (`keptInFirst`) so two people can't get the same time and one account can't exceed its cap by sending many requests at once.
 
 Needs one Netlify environment variable: `WIX_CLIENT_SECRET` (Wix → Settings → Headless Settings → client → Generate Client Secret). Never put it in the code.

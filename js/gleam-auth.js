@@ -77,15 +77,34 @@ function friendly(error) {
   return 'generic';
 }
 
+// Problems that aren't the visitor's own typo (Supabase limits, outages) are reported to Gleam's server,
+// which emails the owner, because they happen in the browser where the server would never see them.
+function reportProblem(where, error) {
+  try {
+    const f = friendly(error), code = String(error.code || error.name || '');
+    const kind = code === 'email_address_not_authorized' ? 'email'
+      : f === 'tooMany' ? 'tooMany'
+      : (!error.status || error.name === 'AuthRetryableFetchError') ? 'network'
+      : f === 'generic' ? 'generic' : '';
+    if (!kind) return;
+    const body = JSON.stringify({ where, kind, code, status: error.status || 0 });
+    if (!(navigator.sendBeacon && navigator.sendBeacon('/api/report', new Blob([body], { type: 'application/json' }))))
+      fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  } catch {}
+}
+
 // What every login action returns: { ok: true } or { ok: false, errorCode } (see friendly()).
-const result = error => error ? { ok: false, errorCode: friendly(error) } : { ok: true };
+const result = (error, where) => {
+  if (error && where) reportProblem(where, error);
+  return error ? { ok: false, errorCode: friendly(error) } : { ok: true };
+};
 // Where Supabase sends people back to after a confirmation email or Google.
 const backTo = returnTo => location.origin + '/login.html?returnTo=' + encodeURIComponent(returnTo);
 
 export async function login(email, password) {
   await ready;
   const { error } = await auth.signInWithPassword({ email, password });
-  return result(error);
+  return result(error, 'login');
 }
 
 // { ok:true } when logged in straight away, { ok:true, checkEmail:true } when Supabase sent a confirmation link.
@@ -98,7 +117,7 @@ export async function register(email, password, profile = {}, returnTo = '/') {
       data: { first_name: profile.firstName || '', last_name: profile.lastName || '' },
     },
   });
-  if (error) return result(error);
+  if (error) return result(error, 'signup');
   // Supabase hides whether an email is taken: a known address comes back with no identities.
   // Answer the same way either way, so the sign-up form can't be used to check who has an account.
   if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return { ok: true, checkEmail: true };
@@ -111,13 +130,13 @@ export async function loginWithGoogle(returnTo = '/') {
     provider: 'google',
     options: { redirectTo: backTo(returnTo) },
   });
-  return result(error);
+  return result(error, 'google');
 }
 
 export async function sendPasswordReset(email) {
   await ready;
   const { error } = await auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/login.html?reset=1' });
-  return result(error);
+  return result(error, 'reset');
 }
 
 export async function updatePassword(password) {

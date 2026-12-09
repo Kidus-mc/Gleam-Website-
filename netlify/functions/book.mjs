@@ -1,8 +1,8 @@
 // Saves a booking request. The price is worked out HERE from the detailer's own listing,
 // so nothing the customer's browser sends can change it.
-import { handle, memberFrom, sameOrigin, json, clip, LINK, isEmail, isId, getItem, insertItem, recentCount } from '../lib/wix.mjs';
+import { handle, memberFrom, sameOrigin, json, clip, LINK, isEmail, isId, getItem, insertItem, recentCount, keptInFirst, settleOrUndo } from '../lib/wix.mjs';
 import { bookingAlerts } from '../lib/alerts.mjs';
-import { SLOTS, openAt, takenSlots } from '../lib/slots.mjs';
+import { SLOTS, openAt, takenSlots, holdsSlot } from '../lib/slots.mjs';
 import { stripeOn, publishableKey } from '../lib/stripe.mjs';
 import { payAccountFor, customerFor, startCardSetup } from '../lib/payments.mjs';
 import { P, today, firstTimeWith } from '../lib/promos.mjs';
@@ -87,8 +87,18 @@ export default handle(async (req, ctx) => {
   };
   if (payAccount) { v.payAccount = payAccount; v.stripeCustomerId = await customerFor(member); }
   const made = await insertItem('BookingRequests', v);
+  const id = made.dataItem.id;
+  // The checks above can all pass for many people at the same moment, so settle it now that it's saved:
+  // the first booking saved for a time gets it, and one account gets at most MAX_PER_HOUR an hour.
+  const since = new Date(Date.now() - 3600_000).toISOString();
+  const lost = await settleOrUndo('BookingRequests', id, async () => {
+    if (preferredDate && preferredSlot && preferredSlot !== 'any' &&
+        !(await keptInFirst('BookingRequests', { detailerId, preferredDate, preferredSlot }, id, 1, holdsSlot))) return 'slot_taken';
+    if (!(await keptInFirst('BookingRequests', { memberId: member.id, _createdDate: { $gt: { $date: since } } }, id, MAX_PER_HOUR))) return 'too_many';
+    return '';
+  });
+  if (lost) return json(lost === 'slot_taken' ? 409 : 429, { error: lost });
   if (payAccount) {
-    const id = made.dataItem.id;
     const clientSecret = await startCardSetup(id, v);
     return json(200, { ok: true, total, discount, pay: { bookingId: id, clientSecret, publishableKey: publishableKey() } });
   }

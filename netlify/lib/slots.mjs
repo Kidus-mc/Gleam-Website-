@@ -32,9 +32,14 @@ export function openAt(listing, date, slot) {
 export async function takenSlots(detailerId, fromIso, toIso) {
   const rows = await queryItems('BookingRequests', {
     filter: { detailerId, preferredDate: { $gte: fromIso, $lte: toIso }, status: { $in: ['new', 'confirmed'] } }, paging: { limit: 200 } });
-  const cutoff = Date.now() - 30 * 60_000;
   return rows.map(r => r.data || {})
     .filter(v => v.preferredSlot && v.preferredSlot !== 'any')
-    .filter(v => v.paymentStatus !== 'awaiting_card' || Date.parse(v._createdDate && (v._createdDate.$date || v._createdDate)) > cutoff)
+    .filter(holdsSlot)
     .map(v => v.preferredDate + '|' + v.preferredSlot);
+}
+
+/** Does this saved booking still hold its time? (A booking waiting for its card lets go after 30 minutes.) */
+export function holdsSlot(v) {
+  if (!['new', 'confirmed'].includes(v.status)) return false;
+  return v.paymentStatus !== 'awaiting_card' || Date.parse(v._createdDate && (v._createdDate.$date || v._createdDate)) > Date.now() - 30 * 60_000;
 }
