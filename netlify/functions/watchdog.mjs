@@ -8,10 +8,21 @@ import { alertOwner } from '../lib/ops.mjs';
 const SITE = process.env.URL || 'https://allgleam.netlify.app';
 const within = (ms, p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('no answer in ' + ms / 1000 + 's')), ms))]);
 
+// A single failed connection is normal on the internet (a blip), so one failure never sends an email:
+// each check is tried up to 3 times over about 20 seconds, and only counts as down if all 3 fail.
+const TRIES = 3, GAP_MS = 3_000, LIMIT_MS = 6_000;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function check(name, fn) {
-  const t = Date.now();
-  try { await within(10_000, fn()); return { name, ok: true, ms: Date.now() - t }; }
-  catch (e) { return { name, ok: false, ms: Date.now() - t, why: String(e && (e.code || e.message) || e).slice(0, 200) }; }
+  const t = Date.now(), whys = [];
+  for (let n = 1; n <= TRIES; n++) {
+    try {
+      await within(LIMIT_MS, fn());
+      if (whys.length) console.log('[watchdog] ' + name + ' blip (recovered on try ' + n + '): ' + whys.join(' / '));
+      return { name, ok: true, ms: Date.now() - t, tries: n };
+    } catch (e) { whys.push(String(e && (e.code || e.message) || e).slice(0, 120)); }
+    if (n < TRIES) await sleep(GAP_MS);
+  }
+  return { name, ok: false, ms: Date.now() - t, tries: TRIES, why: whys.join(' / ').slice(0, 300) };
 }
 
 export async function runChecks() {
@@ -27,7 +38,7 @@ export default async (req, ctx) => {
   const bad = results.filter(r => !r.ok);
   for (const r of bad) {
     await alertOwner(null, 'watchdog ' + r.name, 'DOWN: ' + r.name + ' is not answering',
-      ['The 5-minute check just failed: ' + r.why + '.', 'Customers will likely see errors until it recovers.',
+      ['The 5-minute check failed ' + r.tries + ' times in a row over ' + Math.round(r.ms / 1000) + ' seconds: ' + r.why + '.', 'Customers will likely see errors until it recovers.',
         r.name.startsWith('Wix') ? 'Check status.wix.com, and that WIX_CLIENT_SECRET is still set in Netlify.' :
         r.name.startsWith('Supabase') ? 'Check status.supabase.com and the Supabase project (it may be paused).' :
         'Check app.netlify.com → allgleam → Deploys (a failed deploy?) and netlifystatus.com.']);
