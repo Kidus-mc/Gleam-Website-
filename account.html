@@ -35,7 +35,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/pages.css">
 <link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/motion.css">
 <script src="/assets/gleam.js" defer></script>
+<script src="/assets/motion.js" defer></script>
 
 <script id="wix-site-script" src="https://manage.wix.com/_api/headless-business-setup/v1/headless-business/site-script.js" data-client-id="ea2ece4b-eb1c-48a5-aae5-b77fd4593c4b" async></script><style>
 /* account page styles */
@@ -252,27 +254,30 @@ document.addEventListener('click', async e => {
       btn.textContent = 'Save card · send request'; btn.dataset.pact = 'save'; btn.disabled = false; box._card = card; return;
     }
     if (btn.dataset.pact === 'save') {
-      btn.textContent = 'Saving…';
+      if (window.GM) GM.busy(btn, 'Saving card…'); else btn.textContent = 'Saving…';
       const msg = await box._card.save();
-      if (msg) { err.textContent = msg; btn.textContent = 'Save card · send request'; btn.disabled = false; return; }
+      if (msg) { if (window.GM) { GM.idle(btn); GM.shake(err); } err.textContent = msg; btn.textContent = 'Save card · send request'; btn.disabled = false; return; }
       await api('/api/payments', { method: 'POST', body: { action: 'card_saved', bookingId: id } }).catch(() => {});
+      if (window.GM) await GM.done(btn, 'Card saved');
       box.outerHTML = '<span class="s">Card saved · request sent to your detailer</span>'; return;
     }
     if (btn.dataset.pact === 'pay') {
       const picked = box.querySelector('[data-tip][aria-pressed="true"]'), tip = picked ? Number(picked.dataset.tip) || 0 : 0;
-      btn.textContent = 'Paying…';
+      if (window.GM) GM.busy(btn, 'Paying…'); else btn.textContent = 'Paying…';
       let r = await api('/api/payments', { method: 'POST', body: { action: 'pay', bookingId: id, tip } });
       if (r.result === 'action') {
         const msg = await (await payJs()).finishPayment(r.publishableKey, r.clientSecret);
         r = msg ? { result: 'failed', message: msg } : await api('/api/payments', { method: 'POST', body: { action: 'check', bookingId: id } });
       }
+      if (r.result === 'paid' && window.GM) await GM.done(btn, 'Paid');
       if (r.result === 'paid') { box.outerHTML = '<span class="s">Paid, thank you!' + (tip > 0 ? ' Your ' + money(tip) + ' tip goes to your detailer.' : '') + '</span>'; return; }
       if (r.result === 'processing') { box.outerHTML = '<span class="s">Payment processing…</span>'; return; }
       err.textContent = r.message || 'Your card was declined. Try again, or contact your bank.';
-      btn.textContent = 'Try again'; btn.disabled = false; return;
+      if (window.GM) { GM.idle(btn); GM.shake(err); } btn.textContent = 'Try again'; btn.disabled = false; return;
     }
   } catch (x) {
     err.textContent = 'That didn’t go through. Check your connection and try again.';
+    if (window.GM && btn.classList.contains('gm-busy')) { GM.idle(btn); btn.textContent = btn.dataset.pact === 'save' ? 'Save card · send request' : 'Try again'; GM.shake(err); }
     btn.disabled = false; if (btn.dataset.pact === 'pay') btn.textContent = 'Try again';
   }
 });
@@ -337,8 +342,8 @@ function renderJobs(){
   box.innerHTML = '<ul class="jobs">' + list.map(j => {
     const tel = telHref(j.phone);
     const where = j.serviceType === 'shop' ? 'At your shop' + (j.shopName ? ' (' + esc(j.shopName) + ')' : '') : esc([j.address, j.zip].filter(Boolean).join(' '));
-    const btns = j.status === 'new' ? '<button type="button" class="yes" data-act="confirm" data-id="' + esc(j._id) + '">Confirm</button><button type="button" data-act="decline" data-id="' + esc(j._id) + '">Decline</button>'
-      : j.status === 'confirmed' ? '<button type="button" class="yes" data-act="done" data-id="' + esc(j._id) + '">Mark done</button><button type="button" data-act="decline" data-id="' + esc(j._id) + '">Cancel</button>' : '';
+    const btns = j.status === 'new' ? '<button type="button" class="yes" data-act="confirm" data-id="' + esc(j._id) + '">Confirm</button><button type="button" data-act="decline" data-hold="Decline this request? The customer will be told you can’t make it." data-id="' + esc(j._id) + '">Decline</button>'
+      : j.status === 'confirmed' ? '<button type="button" class="yes" data-act="done" data-id="' + esc(j._id) + '">Mark done</button><button type="button" data-act="decline" data-hold="Cancel this booking? The customer will be told you can’t make it." data-id="' + esc(j._id) + '">Cancel</button>' : '';
     return '<li class="job' + (j.status === 'new' ? ' new' : '') + '"><span class="t">' + esc(j.package || 'Detail') + (j.addons ? ' + ' + esc(j.addons) : '') + '</span>' +
       '<span class="p">' + (j.total > 0 ? money(j.total) : '') + '</span>' +
       '<span class="when">' + esc(j.preferredTime || 'Flexible time') + '</span>' +
@@ -364,12 +369,16 @@ document.addEventListener('click', async e => {
   if (f) { jf = f.dataset.jf; document.querySelectorAll('[data-jf]').forEach(b => b.setAttribute('aria-pressed', String(b === f))); renderJobs(); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   const li = b.closest('.job'), err = li.querySelector('.err');
-  if (b.dataset.act === 'decline' && !confirm('Decline this request? The customer will be told you can’t make it.')) return;
+  if (b.dataset.act === 'decline' && !window.GM && !confirm('Decline this request? The customer will be told you can’t make it.')) return;
   li.querySelectorAll('button').forEach(x => x.disabled = true); err.textContent = '';
+  const cancel = b.textContent === 'Cancel', WORD = { confirm: ['Confirming…', 'Confirmed'], done: ['Saving…', 'Done'], decline: [cancel ? 'Cancelling…' : 'Declining…', cancel ? 'Cancelled' : 'Declined'] }[b.dataset.act] || ['Saving…', 'Saved'];
+  const was = b.innerHTML; if (window.GM) GM.busy(b, WORD[0]);
   try {
     const r = await api('/api/detailer-bookings', { method: 'POST', body: { id: b.dataset.id, action: b.dataset.act } });
+    if (window.GM) await GM.done(b, WORD[1]);
     const j = JOBS.find(x => x._id === b.dataset.id); if (j) j.status = r.status; renderJobs();
   } catch (x) {
+    if (window.GM) { GM.idle(b); b.innerHTML = was; GM.shake(err); }
     li.querySelectorAll('button').forEach(y => y.disabled = false);
     err.textContent = x.status === 409 ? 'This request was already updated. Refresh to see the latest.' : 'That didn’t go through. Check your connection and try again.';
   }

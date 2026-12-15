@@ -104,7 +104,7 @@ html:not(.js) .preloader{display:none}
 
 /* ---------- nav ---------- */
 .site-header{position:fixed;inset-inline:0;top:0;z-index:50;pointer-events:none;padding-top:env(safe-area-inset-top,0px);transition:background-color 400ms ease-out,backdrop-filter 400ms ease-out}
-.site-header.scrolled{background:rgba(8,8,10,0.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.site-header.scrolled{background:linear-gradient(180deg,rgba(255,255,255,0.07),rgba(255,255,255,0.02)),rgba(8,8,10,0.55);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 -1px 0 rgba(255,255,255,0.09),0 8px 30px rgba(0,0,0,0.25)}
 .site-nav{pointer-events:auto;display:flex;align-items:center;justify-content:space-between;gap:1.5rem;padding-block:1.25rem}
 .logo{display:flex;align-items:center}
 .logo img{height:3.25rem;width:auto}
@@ -451,6 +451,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
 .legal-links{display:flex;flex-wrap:wrap;gap:0.5rem 1.25rem}.legal-links a,.legal-links button{color:var(--muted);font:inherit;letter-spacing:inherit;text-transform:inherit;transition:color 300ms ease-out}.legal-links a:hover,.legal-links button:hover{color:var(--foreground)}
 .d-price b{display:block;font-family:var(--font-display);font-weight:400;font-size:3rem;line-height:1;letter-spacing:-0.01em;font-variant-numeric:tabular-nums}
 .d-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:1rem}
+.d-saved{color:var(--accent)}
 .d-book{display:inline-flex;align-items:center;min-height:2.75rem;padding:0 1.25rem;border-radius:9999px;background:var(--accent);color:var(--background);font-size:var(--fs-eyebrow);font-weight:600;text-transform:uppercase;letter-spacing:0.14em;transition:background-color 300ms ease-out}
 .d-book:hover{background:var(--accent-2)}
 .d-item.picked{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%)}
@@ -535,7 +536,9 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
 }
 </style>
 <link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/motion.css">
 <script src="/assets/gleam.js" defer></script>
+<script src="/assets/motion.js" defer></script>
 <script id="wix-site-script" src="https://manage.wix.com/_api/headless-business-setup/v1/headless-business/site-script.js" data-client-id="ea2ece4b-eb1c-48a5-aae5-b77fd4593c4b" async></script></head>
 <body>
 
@@ -558,7 +561,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
         <li><a href="/login.html" data-account-link>Log in</a></li>
       </ul>
       <a href="#packages" class="nav-cta">Book a detail</a>
-      <button type="button" class="addr-btn" id="addrBtn" aria-haspopup="dialog" aria-label="Set your address"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="addrBtnText">Address</span></button>
+      <button type="button" class="addr-btn gm-glass" id="addrBtn" aria-haspopup="dialog" aria-label="Set your address"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="addrBtnText">Address</span></button>
       <button type="button" class="theme-btn" data-theme-toggle aria-pressed="false" aria-label="Switch to light mode" title="Light mode"><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu"><span></span><span></span><span></span></button>
     </div>
@@ -751,6 +754,16 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
 </main>
 
 
+<div class="gm-plus" id="gmPlus">
+  <div class="gm-plus-scrim"></div>
+  <div class="gm-plus-menu" id="gmPlusMenu">
+    <a href="#packages" class="gm-glass" style="--i:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg>Book a detail</a>
+    <button type="button" class="gm-glass" data-plus-addr style="--i:1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Set your address</button>
+    <a href="/account.html" class="gm-glass" style="--i:2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>My account</a>
+    <a href="/detailers" class="gm-glass" style="--i:3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Become a detailer</a>
+  </div>
+  <button type="button" class="gm-plus-btn gm-glass" aria-expanded="false" aria-controls="gmPlusMenu" aria-label="Quick menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
 <div class="m-bar" id="mBar"><a href="#packages">Book a detail <span aria-hidden="true">→</span></a></div>
 <dialog class="addr-dlg" id="addrDlg" aria-labelledby="addrTitle" data-lenis-prevent>
   <form id="addrForm" novalidate>
@@ -1004,12 +1017,13 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     const q=encodeURIComponent([d.shopName,shopLine(d)].filter(Boolean).join(', '));
     const apple='https://maps.apple.com/?q='+q, google='https://www.google.com/maps/search/?api=1&query='+q;
     const onApple=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
-    return '<div class="d-map"><p class="d-map-h">Where to go: '+(d.shopName?esc(d.shopName)+', ':'')+esc(shopLine(d))+'</p>'+
+    return '<div class="d-map"><p class="d-map-h">Where to go: '+(d.shopName?esc(d.shopName)+', ':'')+esc(shopLine(d))+(window.GM?GM.copyBtn(shopLine(d),'Copy address'):'')+'</p>'+
       '<div class="d-map-box"><iframe title="Map of '+esc(d.shopName||d.name+'’s shop')+'" src="https://maps.google.com/maps?q='+q+'&amp;z=15&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>'+
       '<a class="d-map-open" href="'+(onApple?apple:google)+'" target="_blank" rel="noopener" aria-label="Get directions in '+(onApple?'Apple':'Google')+' Maps"></a></div>'+
       '<p class="d-map-links"><a href="'+apple+'" target="_blank" rel="noopener">Open in Apple Maps</a><a href="'+google+'" target="_blank" rel="noopener">Open in Google Maps</a></p></div>';
   }
   function empty(msg){ sortWrap.hidden=true; list.innerHTML='<li class="d-empty">'+msg+'</li>'; requestAnimationFrame(()=>drawer.classList.add('listed')) }
+  let SAVED=new Set(); try{ SAVED=new Set(JSON.parse(localStorage.getItem('gleam-saved')||'[]')) }catch(e){}
   function render(){
     if(!cur) return;
     drawer.classList.remove('listed');
@@ -1017,7 +1031,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     if(loadState==='error') return empty('We couldn’t load detailers right now. Check your connection and try again.');
     const fq=dFilter.value.trim();
     const rows=DETAILERS.filter(d=>priceOf(d,cur)!=null).map(d=>Object.assign({d},covers(d))).filter(r=>r.ok&&(!fq||matches(r.d,fq)))
-      .sort((a,b)=>sortBy==='price'?priceOf(a.d,cur)-priceOf(b.d,cur):((a.dist==null?1e9:a.dist)-(b.dist==null?1e9:b.dist)));
+      .sort((a,b)=>(SAVED.has(b.d._id)-SAVED.has(a.d._id))||(sortBy==='price'?priceOf(a.d,cur)-priceOf(b.d,cur):((a.dist==null?1e9:a.dist)-(b.dist==null?1e9:b.dist))));
     if(!rows.length&&fq) return empty('No detailer in this list matches “'+esc(fq)+'”. <button type="button" class="zip-change" data-unfilter>Show everyone</button>');
     if(!rows.length) return empty((custLoc?'No detailers cover '+esc(custLoc.zip)+' for ':'No detailers offer ')+PKG[cur]+' yet. We’re adding detailers every week. <a href="detailers.html">Are you a detailer? Join Gleam</a>');
     sortWrap.hidden=false;
@@ -1027,6 +1041,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
       let act;
       if(sent[d._id+'|'+cur]) act='<p class="d-picked" role="status">Request sent. '+esc(firstName(d.name))+' will confirm it and may contact you at '+esc(sent[d._id+'|'+cur])+'. You’ll see it in your Gleam account when they do.'+(sentWhere[d._id+'|'+cur]==='shop'?' You’ll bring your car to the shop below.':'')+'</p>'+(sentWhere[d._id+'|'+cur]==='shop'&&offersShop(d)?mapBlock(d):'');
       else act='<button type="button" class="d-book" data-book="'+id+'">Book '+esc(firstName(d.name))+'</button>';
+      act+='<button type="button" class="gm-heart" data-save="'+id+'" aria-pressed="'+SAVED.has(d._id)+'" aria-label="Save '+esc(d.name)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg></button>'+(SAVED.has(d._id)?'<span class="label d-saved">Saved</span>':'');
       return '<li class="d-item'+(sent[d._id+'|'+cur]?' picked':'')+'" style="--d:'+(i*70)+'ms">'+
         '<span class="d-avatar" aria-hidden="true">'+esc(initials(d.name))+'</span>'+
         '<div><p class="d-name">'+esc(d.name)+'</p><p class="label d-sub">'+sub+'</p>'+'<p class="d-modes">'+(offersMobile(d)?'<span>Comes to you</span>':'')+(offersShop(d)?'<span>Shop'+(d.shopCity?' in '+esc(d.shopCity):'')+'</span>':'')+'</p>'+(d.about?'<p class="d-tag">'+esc(d.about)+'</p>':'')+(adds(d).length?'<p class="d-adds">+ '+adds(d).map(a=>esc(a.name)+' '+fmt(a.price)).join(' · ')+'</p>':'')+(promosOf(d).length?'<p class="d-promo">'+promosOf(d).map(p=>'<span title="'+esc(PR.label(p))+'">'+esc(PR.short(p))+'</span>').join('')+'</p>':'')+'</div>'+
@@ -1172,7 +1187,8 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     const base=Object.keys(PRICE_KEY).filter(x=>x!=='addons'&&priceOf(d,x)!=null);
     B={d,k:(k&&k!=='addons'&&priceOf(d,k)!=null)?k:(k==='addons'&&adds(d).length?'addons':(base.length===1?base[0]:null)),adds:new Set(),where:offersMobile(d)?'mobile':'shop',day:null,time:null,step:0,t:Date.now(),f:{customerName:'',phone:'',email:'',address:GP.address||'',notes:''}};
     bkErr.textContent=''; bk.hidden=false; document.body.classList.add('bk-open'); if(lenis) lenis.stop(); loadAv(d); checkFirst(d);
-    paint(); requestAnimationFrame(()=>requestAnimationFrame(()=>bk.classList.add('on')));
+    const src=bkLast&&bkLast.closest&&bkLast.closest('.d-item,.s-item'), from=src?src.getBoundingClientRect():null;
+    paint(); requestAnimationFrame(()=>requestAnimationFrame(()=>{ bk.classList.add('on'); if(from&&window.GM) GM.grow(bk.querySelector('.bk-panel'),from) }));
     setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },80);
   }
   function closeBook(){
@@ -1186,11 +1202,28 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     if(document.body.classList.contains('drawer-open')) render();
   }
   function keepFields(){ if(!B) return; bkBody.querySelectorAll('[data-f]').forEach(i=>B.f[i.dataset.f]=i.value) }
+  // Step 2's button: gray and saying what's missing until the must-have fields are filled; then slide to send.
+  function missing(){
+    const g=n=>{ const el=bkBody.querySelector('[data-f="'+n+'"]'); return String(el?el.value:(B.f[n]||'')).trim() };
+    if(g('customerName').length<2) return 'Add your name';
+    const n=g('phone').replace(/\D/g,'').length; if(n<10) return n?'Phone needs '+(10-n)+' more digit'+(10-n===1?'':'s'):'Add your phone number';
+    if(B.where==='mobile'&&g('address').length<6) return 'Add where the car is';
+    return '';
+  }
+  function goState(){
+    if(!B||B.step!==2||bkGo.classList.contains('gm-busy')) return;
+    const m=missing(), label=(signedIn()?(B.d.payoutsReady?'Continue to card · ':'Request · '):'Log in to request · ')+shortWhen()+' · '+fmt(bkTotal());
+    if(window.GM){ GM.unslide(bkGo) }
+    if(m){ bkGo.disabled=true; bkGo.classList.add('gm-need'); bkGo.textContent=m; return }
+    bkGo.classList.remove('gm-need'); bkGo.disabled=false;
+    if(signedIn()&&window.GM) GM.slide(bkGo,'Slide to '+(B.d.payoutsReady?'continue':'send')+' · '+fmt(bkTotal())); else bkGo.textContent=label;
+  }
   const opt=(attrs,checked,main,sub,price,sq)=>'<button type="button" class="bk-opt'+(sq?' sq':'')+'" role="'+(sq?'checkbox':'radio')+'" aria-checked="'+checked+'" '+attrs+'><span><b>'+main+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span>'+(price!=null?'<span class="p">'+price+'</span>':'')+'<span class="ck">'+CHECK+'</span></button>';
   function paint(dir){
     // a tap inside a step (date, time, service) redraws it in place: keep the sheet and the date row where they were
     const keepY=dir==='same'?bkBody.scrollTop:0, dz=bkBody.querySelector('.bk-days'), keepX=dir==='same'&&dz?dz.scrollLeft:0;
     const d=B.d, A=adds(d), cls='bk-step'+(dir==='back'?' back':'');
+    if(window.GM){ GM.unslide(bkGo); GM.idle(bkGo) } bkGo.classList.remove('gm-need');
     bkDots.forEach((x,i)=>x.classList.toggle('on',i===Math.min(B.step,2)));
     bkFoot.hidden=B.step===3; bkBack.style.visibility=B.step===3?'hidden':'visible';
     bkBack.setAttribute('aria-label',B.step===0||B.step===4?'Close booking':'Back');
@@ -1230,6 +1263,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
         (signedIn()?'':'<p class="bk-note" style="margin:0 0 0.75rem">Next you’ll log in or create a free account (Google works too). You’ll come right back here with everything filled in.</p>')+
         '<p class="bk-legal">'+(d.payoutsReady?'Next you’ll add a card. It’s only charged after the job is done, when you can also add a tip. ':'No charge now. ')+'By sending a request you agree to our <a href="/terms.html" target="_blank" rel="noopener">Terms</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p></div>';
       bkGo.disabled=false; bkGo.textContent=(signedIn()?(d.payoutsReady?'Continue to card · ':'Request · '):'Log in to request · ')+shortWhen()+' · '+fmt(bkTotal());
+      bkBody.innerHTML=h; h=null; goState();
     } else if(B.step===4){
       // paid through Gleam: save a card now, charged only after the detailer marks the job done
       h='<div class="'+cls+'"><p class="bk-eye">'+esc(d.name)+' · '+esc(shortWhen())+'</p><h2 class="bk-title" id="bkTitle" tabindex="-1">Add a card</h2>'+
@@ -1245,7 +1279,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
         (shop&&offersShop(d)?mapBlock(d):'')+
         '<button type="button" class="bk-go" data-bk-close style="margin-top:2rem;max-width:20rem">Done</button></div>';
     }
-    bkBody.innerHTML=h;
+    if(h!==null) bkBody.innerHTML=h;
     if(B.step===4) mountBkCard();
     const dz2=bkBody.querySelector('.bk-days'); if(dz2) dz2.scrollLeft=keepX;
     bkBody.scrollTop=keepY;
@@ -1275,13 +1309,14 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     }catch(e){ box.innerHTML='<p class="bk-note">The card form didn’t load. Your request is saved: finish it from <a href="/account.html">your account</a>.</p>' }
   }
   async function saveBkCard(){
-    bkGo.disabled=true; bkGo.textContent='Saving…'; bkErr.textContent='';
+    if(window.GM) GM.busy(bkGo,'Saving card…'); else { bkGo.disabled=true; bkGo.textContent='Saving…' } bkErr.textContent='';
     const msg=await B.card.save();
-    if(msg){ bkGo.disabled=false; bkGo.textContent='Save card · send request'; bkErr.textContent=msg; return }
+    if(msg){ if(window.GM){ GM.idle(bkGo); GM.shake(bkErr) } bkGo.disabled=false; bkGo.textContent='Save card · send request'; bkErr.textContent=msg; return }
     try{
       const r=await fetch('/api/payments',{method:'POST',headers:{'Content-Type':'application/json',Authorization:await loginToken()},body:JSON.stringify({action:'card_saved',bookingId:B.pay.bookingId})});
       if(!r.ok&&r.status!==409) throw new Error('pay '+r.status);
     }catch(e){ /* Stripe also tells Gleam when the card is saved, so the request still goes through */ }
+    if(window.GM) await GM.done(bkGo,'Card saved');
     bookingSent(); B.step=3; paint(); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30);
   }
   // back from logging in: reopen their request on the last step, filled in
@@ -1315,7 +1350,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
       else { const s=document.getElementById('packages'); if(s) s.scrollIntoView() }
     })();
   })();
-  bkBody.addEventListener('input',e=>{ if(e.target.getAttribute('aria-invalid')){ e.target.removeAttribute('aria-invalid'); bkErr.textContent='' } });
+  bkBody.addEventListener('input',e=>{ if(e.target.getAttribute('aria-invalid')){ e.target.removeAttribute('aria-invalid'); bkErr.textContent='' } if(B&&B.step===2){ const was=bkGo.classList.contains('gm-need')?bkGo.textContent:'slide'; const m=missing(); if((m||'slide')!==was) goState() } });
   bkBack.addEventListener('click',()=>{ if(B.step===0||B.step===4) return closeBook(); keepFields(); B.step--; bkErr.textContent=''; paint('back'); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30) });
   bkGo.addEventListener('click',async()=>{
     if(bkGo.disabled) return;
@@ -1323,7 +1358,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     if(B.step<2){ B.step++; bkErr.textContent=''; paint(); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30); return }
     keepFields();
     const d=B.d, f=B.f, LINK=/(https?:\/\/|www\.)/i, digits=String(f.phone||'').replace(/\D/g,'');
-    const bad=(msg,n)=>{ bkErr.textContent=msg; bkBody.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid')); if(n){ const el=bkBody.querySelector('[data-f="'+n+'"]'); if(el){ el.setAttribute('aria-invalid','true'); el.focus() } } };
+    const bad=(msg,n)=>{ bkErr.textContent=msg; bkBody.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid')); if(n){ const el=bkBody.querySelector('[data-f="'+n+'"]'); if(el){ el.setAttribute('aria-invalid','true'); el.focus(); if(window.GM) GM.shake(el.closest('.bk-f')||el) } } else if(window.GM) GM.shake(bkErr) };
     const v=n=>String(f[n]||'').trim();
     if(v('customerName').length<2||LINK.test(v('customerName'))) return bad('Add your name so your detailer knows who to ask for.','customerName');
     if(digits.length<10||digits.length>15) return bad('Add a phone number with area code so your detailer can confirm the time.','phone');
@@ -1335,7 +1370,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     const RL='gleam-req', now=Date.now(); let log=[]; try{ log=JSON.parse(localStorage.getItem(RL)||'[]').filter(t=>now-t<36e5) }catch(e){}
     if(v('website')||now-B.t<4000){ B.step=3; paint(); return }
     if(log.length>=3) return bad('You’ve sent several requests in the last hour. Your detailers will be in touch soon.');
-    bkGo.disabled=true; bkGo.textContent='Sending…'; bkErr.textContent='';
+    if(window.GM) GM.busy(bkGo,'Sending…'); else { bkGo.disabled=true; bkGo.textContent='Sending…' } bkErr.textContent='';
     try{
       // Gleam's server works out the real price from the detailer's listing and saves the request.
       const r=await fetch('/api/book',{method:'POST',headers:{'Content-Type':'application/json',Authorization:await loginToken()},body:JSON.stringify({
@@ -1350,9 +1385,10 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
       log.push(Date.now()); try{ localStorage.setItem(RL,JSON.stringify(log)) }catch(e){}
       if(B.where==='mobile'&&custLoc&&(v('address')!==GP.address||custLoc.zip!==GP.zip)) saveProfile(custLoc.zip,v('address')).catch(()=>{});
       const res=await r.json().catch(()=>({}));
-      if(res.pay&&res.pay.clientSecret){ B.pay=res.pay; B.step=4; paint(); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30); return }
+      if(res.pay&&res.pay.clientSecret){ if(window.GM) await GM.done(bkGo,'Saved',450); B.pay=res.pay; B.step=4; paint(); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30); return }
+      if(window.GM) await GM.done(bkGo,'Sent');
       bookingSent(); B.step=3; paint(); setTimeout(()=>{ const h=document.getElementById('bkTitle'); if(h) h.focus({preventScroll:true}) },30);
-    }catch(x){ bkGo.disabled=false; bkGo.textContent='Request · '+shortWhen()+' · '+fmt(bkTotal()); bkErr.textContent='Your request didn’t go through. Check your connection and try again.' }
+    }catch(x){ if(window.GM) GM.idle(bkGo); bkGo.disabled=false; bkGo.textContent='Request · '+shortWhen()+' · '+fmt(bkTotal()); goState(); bkErr.textContent='Your request didn’t go through. Check your connection and try again.'; if(window.GM) GM.shake(bkErr) }
   });
   // keep keyboard focus inside the sheet
   bk.addEventListener('keydown',e=>{
@@ -1362,6 +1398,11 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
     if(e.shiftKey&&document.activeElement===a){ e.preventDefault(); z.focus() } else if(!e.shiftKey&&document.activeElement===z){ e.preventDefault(); a.focus() }
   });
   list.addEventListener('click',e=>{
+    const sv=e.target.closest('[data-save]');
+    if(sv){ const id=sv.dataset.save, on=!SAVED.has(id); on?SAVED.add(id):SAVED.delete(id); try{localStorage.setItem('gleam-saved',JSON.stringify([...SAVED]))}catch(x){}
+      sv.setAttribute('aria-pressed',String(on)); const tag=sv.nextElementSibling&&sv.nextElementSibling.classList.contains('d-saved')?sv.nextElementSibling:null;
+      if(on){ if(window.GM) GM.pop(sv); if(!tag) sv.insertAdjacentHTML('afterend','<span class="label d-saved">Saved</span>') } else if(tag) tag.remove();
+      return }
     if(e.target.closest('[data-unfilter]')){ dFilter.value=''; dFilterClear.hidden=true; render(); dFilter.focus(); return }
     const b=e.target.closest('[data-book]');
     if(b){ const d=DETAILERS.find(x=>x._id===b.dataset.book); if(d) openBook(d,cur); return }
@@ -1377,6 +1418,7 @@ body:has(#wixheadless-banner-container) .m-bar{padding-bottom:calc(4.5rem + env(
   });
   /* saved address: member profile in Wix (only the member can read or change it) */
   const addrBtn=document.getElementById('addrBtn'), addrBtnText=document.getElementById('addrBtnText'), addrDlg=document.getElementById('addrDlg');
+  document.querySelector('[data-plus-addr]').addEventListener('click',()=>addrBtn.click());
   const addrZip=document.getElementById('addrZip'), addrStreet=document.getElementById('addrStreet'), addrErr=document.getElementById('addrErr'), addrSave=document.getElementById('addrSave');
   const isMember=signedIn;
   function paintAddr(){

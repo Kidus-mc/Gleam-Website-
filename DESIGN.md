@@ -35,6 +35,7 @@ Dark, quiet and confident, like a clean car at night. One accent colour, big con
 - The hero plays once: the GLEAM letters rise and the car outline draws in.
 - No fade-ins on scroll; content is just there.
 - Hover and tap feedback is fine. Respect "reduce motion".
+- Micro-interactions live in `assets/motion.css` + `assets/motion.js` (`window.GM`): spinner then check on buttons that save or pay, shake on a wrong password or missing field, gray buttons that say what's missing, hold-to-confirm for Decline/Cancel, slide-to-send on the last booking step, copy buttons, bouncy switches, a heart to save detailers, the phone + menu, liquid glass on the header, address pill and + menu, and the booking sheet growing out of the tapped detailer. All of them go still with "reduce motion".
 
 ## Layout
 - Sections are rows and lists, not rows of identical cards.

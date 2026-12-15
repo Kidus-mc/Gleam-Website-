@@ -99,7 +99,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 
 .pkgs{display:flex;flex-direction:column;border-top:1px solid var(--line)}
 .pkg{display:grid;grid-template-columns:auto minmax(0,1fr) 9rem;align-items:center;gap:14px;padding-block:14px;border-bottom:1px solid var(--line)}
-.pkg input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);cursor:pointer}
+.pkg input[type=checkbox]:not(.gm-switch){width:22px;height:22px;accent-color:var(--accent);cursor:pointer}
 .pkg label.name{cursor:pointer}
 .pkg label.name b{display:block;font-weight:600;font-size:18px;line-height:1.2}
 .pkg label.name small{display:block;color:var(--muted);font-size:14px;line-height:1.4}
@@ -146,7 +146,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:12px}
 .mode{display:flex;gap:12px;align-items:flex-start;padding:16px;border:1px solid var(--line-strong);border-radius:8px;cursor:pointer;background:var(--background)}
 .mode:has(input:checked){border-color:var(--accent)}
-.mode input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--accent)}
+.mode input:not(.gm-switch){width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--accent)}
 .mode b{display:block;font-weight:600;font-size:17px;line-height:1.25}
 .mode small{display:block;margin-top:4px;color:var(--muted);font-size:14px;line-height:1.4}
 .shop-box{display:flex;flex-direction:column;gap:16px;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--background)}
@@ -188,7 +188,9 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
 .apply-login a{color:var(--foreground);font-weight:600;text-decoration:underline;text-underline-offset:2px}
 </style>
 <link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/motion.css">
 <script src="/assets/gleam.js" defer></script>
+<script src="/assets/motion.js" defer></script>
 <script id="wix-site-script" src="https://manage.wix.com/_api/headless-business-setup/v1/headless-business/site-script.js" data-client-id="ea2ece4b-eb1c-48a5-aae5-b77fd4593c4b" async></script></head>
 <body>
 <header class="px">
@@ -229,8 +231,8 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
           <legend>How you work</legend>
           <p class="hint">Pick one or both.</p>
           <div class="modes">
-            <label class="mode" for="modeMobile"><input type="checkbox" id="modeMobile" checked><span><b>Mobile</b><small>I drive to the customer’s home or work.</small></span></label>
-            <label class="mode" for="modeShop"><input type="checkbox" id="modeShop"><span><b>Shop or car wash</b><small>Customers bring their car to my location.</small></span></label>
+            <label class="mode" for="modeMobile"><input type="checkbox" class="gm-switch" id="modeMobile" checked><span><b>Mobile</b><small>I drive to the customer’s home or work.</small></span></label>
+            <label class="mode" for="modeShop"><input type="checkbox" class="gm-switch" id="modeShop"><span><b>Shop or car wash</b><small>Customers bring their car to my location.</small></span></label>
           </div>
           <div class="shop-box" id="shopBox" hidden>
             <p class="hint">Your shop address is shown to customers, with a map after they book, so they can find you.</p>
@@ -271,9 +273,9 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
           <legend>Your packages &amp; prices</legend>
           <p class="hint">Tick the details you offer and set your price for each.</p>
           <div class="pkgs">
-            <div class="pkg"><input type="checkbox" id="offExterior" data-price="priceExterior"><label class="name" for="offExterior"><b>Exterior</b><small>Hand wash, wheels, bug and tar removal, spray wax</small></label><label class="money" for="priceExterior"><input type="number" id="priceExterior" min="1" max="5000" step="1" inputmode="decimal" placeholder="Price" disabled aria-label="Exterior price in dollars"></label></div>
-            <div class="pkg"><input type="checkbox" id="offInterior" data-price="priceInterior"><label class="name" for="offInterior"><b>Interior</b><small>Vacuum, shampoo, dash and glass, odor treatment</small></label><label class="money" for="priceInterior"><input type="number" id="priceInterior" min="1" max="5000" step="1" inputmode="decimal" placeholder="Price" disabled aria-label="Interior price in dollars"></label></div>
-            <div class="pkg"><input type="checkbox" id="offFull" data-price="priceFull"><label class="name" for="offFull"><b>Full Detail</b><small>Exterior and interior, plus clay bar and sealant</small></label><label class="money" for="priceFull"><input type="number" id="priceFull" min="1" max="5000" step="1" inputmode="decimal" placeholder="Price" disabled aria-label="Full Detail price in dollars"></label></div>
+            <div class="pkg"><input type="checkbox" class="gm-switch" id="offExterior" data-price="priceExterior"><label class="name" for="offExterior"><b>Exterior</b><small>Hand wash, wheels, bug and tar removal, spray wax</small></label><label class="money" for="priceExterior"><input type="number" id="priceExterior" min="1" max="5000" step="1" inputmode="decimal" placeholder="Price" disabled aria-label="Exterior price in dollars"></label></div>
+            <div class="pkg"><input type="checkbox" class="gm-switch" id="offInterior" data-price="priceInterior"><label class="name" for="offInterior"><b>Interior</b><small>Vacuum, shampoo, dash and glass, odor treatment</small></label><label class="money" for="priceInterior"><input type="number" id="priceInterior" min="1" max="5000" step="1" inputmode="decimal" placeholder="Price" disabled aria-label="Interior price in dollars"></label></div>
+            <div class="pkg"><input type="checkbox" class="gm-switch" id="offFull" data-price="priceFull"><label class="name" for="offFull"><b>Full Detail</b><small>Exterior and interior, plus clay bar and sealant</small></label><label class="money" for="priceFull"><input type="number" id="priceFull" min="1" max="5000" step="1" inputmode="decimal" placeholder="Price" disabled aria-label="Full Detail price in dollars"></label></div>
           </div>
         </fieldset>
 

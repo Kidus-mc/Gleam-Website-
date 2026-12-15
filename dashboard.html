@@ -35,7 +35,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/pages.css">
 <link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/motion.css">
 <script src="/assets/gleam.js" defer></script>
+<script src="/assets/motion.js" defer></script>
 
 <script id="wix-site-script" src="https://manage.wix.com/_api/headless-business-setup/v1/headless-business/site-script.js" data-client-id="ea2ece4b-eb1c-48a5-aae5-b77fd4593c4b" async></script><style>
 /* detailer dashboard */
@@ -191,10 +193,10 @@ details.past summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
             <span class="lab">Discount</span>
             <div class="pv"><input type="number" id="pVal" inputmode="decimal" min="1" step="1" value="15" aria-label="Discount amount"><div class="seg" role="radiogroup" aria-label="Discount type"><button type="button" role="radio" data-kind="percent" aria-checked="true">% off</button><button type="button" role="radio" data-kind="amount" aria-checked="false">$ off</button></div></div>
           </div>
-          <label class="pchk"><input type="checkbox" id="pMinOn"> Only when the booking is at least <span class="pmin">$<input type="number" id="pMin" inputmode="decimal" min="1" step="1" value="200" aria-label="Minimum booking amount"></span></label>
+          <label class="pchk"><input type="checkbox" class="gm-switch" id="pMinOn"> Only when the booking is at least <span class="pmin">$<input type="number" id="pMin" inputmode="decimal" min="1" step="1" value="200" aria-label="Minimum booking amount"></span></label>
           <div class="pf"><span class="lab">Services</span><div class="chips" id="pPk" role="group" aria-label="Services"></div><span class="hint">None picked = every service.</span></div>
           <div class="pf"><span class="lab">Days</span><div class="chips" id="pDays" role="group" aria-label="Days"></div><span class="hint">None picked = any day.</span></div>
-          <label class="pchk"><input type="checkbox" id="pFirst"> Only a customer’s first booking with you</label>
+          <label class="pchk"><input type="checkbox" class="gm-switch" id="pFirst"> Only a customer’s first booking with you</label>
           <div class="pf"><label class="lab" for="pEnds">Ends on (optional)</label><input type="date" id="pEnds"></div>
           <div class="pf"><label class="lab" for="pNote">Name it (optional)</label><input type="text" id="pNote" maxlength="60" placeholder="e.g. Holiday special"></div>
           <p class="preview"><span>Customers see</span><b id="pPrev"></b></p>
@@ -268,14 +270,14 @@ function payLine(j){
 function card(j){
   const w = whenOf(j), tel = telHref(j.phone), open = j.status === 'new' || j.status === 'confirmed';
   const place = j.serviceType === 'shop' ? 'At your shop' + (j.shopName ? ' (' + esc(j.shopName) + ')' : '')
-    : esc([j.address, j.zip].filter(Boolean).join(' ')) + (j.address ? ' · <a href="' + mapUrl([j.address, j.zip].filter(Boolean).join(' ')) + '" target="_blank" rel="noopener">Map</a>' : '');
-  const btns = j.status === 'new' ? '<button type="button" class="yes" data-act="confirm" data-id="' + esc(j._id) + '">Confirm</button><button type="button" data-act="decline" data-id="' + esc(j._id) + '">Decline</button>'
-    : j.status === 'confirmed' ? '<button type="button" class="yes" data-act="done" data-id="' + esc(j._id) + '">Mark done</button><button type="button" data-act="decline" data-id="' + esc(j._id) + '">Cancel</button>' : '';
+    : esc([j.address, j.zip].filter(Boolean).join(' ')) + (j.address ? ' · <a href="' + mapUrl([j.address, j.zip].filter(Boolean).join(' ')) + '" target="_blank" rel="noopener">Map</a>' + (window.GM ? GM.copyBtn([j.address, j.zip].filter(Boolean).join(' '), 'Copy') : '') : '');
+  const btns = j.status === 'new' ? '<button type="button" class="yes" data-act="confirm" data-id="' + esc(j._id) + '">Confirm</button><button type="button" data-act="decline" data-hold="Decline this request? The customer will be told you can’t make it." data-id="' + esc(j._id) + '">Decline</button>'
+    : j.status === 'confirmed' ? '<button type="button" class="yes" data-act="done" data-id="' + esc(j._id) + '">Mark done</button><button type="button" data-act="decline" data-hold="Cancel this booking? The customer will be told you can’t make it." data-id="' + esc(j._id) + '">Cancel</button>' : '';
   const label = { new: 'New request', confirmed: 'Confirmed', declined: 'Declined', completed: 'Done' }[j.status] || j.status;
   return '<li class="job' + (j.status === 'new' ? ' new' : '') + '">' +
     '<div class="top"><div><div class="when">' + (w.date ? esc(dayName(w.date)) : esc(j.preferredTime || 'Flexible day')) + ' · ' + esc(w.slot) + '</div>' + (open ? rel(w) : '') + '</div>' +
     '<span class="p">' + (j.total > 0 ? money(j.total) : '') + '</span></div>' +
-    '<dl><dt>Who</dt><dd>' + esc(j.customerName) + (tel ? ' · <a href="tel:' + tel + '">' + esc(phoneText(j.phone)) + '</a>' : '') + (j.email ? ' · ' + esc(j.email) : '') + '</dd>' +
+    '<dl><dt>Who</dt><dd>' + esc(j.customerName) + (tel ? ' · <a href="tel:' + tel + '">' + esc(phoneText(j.phone)) + '</a>' + (window.GM ? GM.copyBtn(phoneText(j.phone), 'Copy') : '') : '') + (j.email ? ' · ' + esc(j.email) : '') + '</dd>' +
     '<dt>Job</dt><dd>' + esc(j.package || 'Detail') + (j.addons ? ' + ' + esc(j.addons) : '') + '</dd>' +
     '<dt>Where</dt><dd>' + place + '</dd>' +
     (j.notes ? '<dt>Notes</dt><dd>“' + esc(j.notes) + '”</dd>' : '') +
@@ -511,18 +513,22 @@ document.addEventListener('click', e => {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const li = b.closest('.job'), err = li.querySelector('.err');
-  if (b.dataset.act === 'decline' && !confirm(b.textContent === 'Cancel' ? 'Cancel this booking? The customer will be told you can’t make it.' : 'Decline this request? The customer will be told you can’t make it.')) return;
+  if (b.dataset.act === 'decline' && !window.GM && !confirm(b.textContent === 'Cancel' ? 'Cancel this booking? The customer will be told you can’t make it.' : 'Decline this request? The customer will be told you can’t make it.')) return;
   if (b.dataset.act === 'done') { FIN = b.dataset.id; render(); const f = document.querySelector('.finish h3'); if (f) { f.tabIndex = -1; f.focus(); } return; }
   if (b.dataset.act === 'nofinish') { FIN = null; render(); return; }
   if (b.dataset.phx != null) return;
   const photos = b.dataset.act === 'finish' ? (PH[b.dataset.id] || []).filter(p => p.state === 'ok').map(p => p.url) : undefined;
   li.querySelectorAll('button').forEach(x => x.disabled = true); err.textContent = '';
+  const cancel = b.textContent === 'Cancel', WORD = { confirm: ['Confirming…', 'Confirmed'], decline: [cancel ? 'Cancelling…' : 'Declining…', cancel ? 'Cancelled' : 'Declined'], finish: ['Finishing…', 'Done'] }[b.dataset.act] || ['Saving…', 'Saved'];
+  const was = b.innerHTML; if (window.GM) GM.busy(b, WORD[0]);
   try {
     const r = await api('/api/detailer-bookings', { method: 'POST', body: { id: b.dataset.id, action: b.dataset.act === 'finish' ? 'done' : b.dataset.act, photos } });
+    if (window.GM) await GM.done(b, WORD[1]);
     const j = JOBS.find(x => x._id === b.dataset.id); if (j) { j.status = r.status; if (r.donePhotos) j.donePhotos = r.donePhotos; }
     if (b.dataset.act === 'finish') { (PH[b.dataset.id] || []).forEach(p => URL.revokeObjectURL(p.thumb)); delete PH[b.dataset.id]; FIN = null; }
     render();
   } catch (x) {
+    if (window.GM) { GM.idle(b); b.innerHTML = was; GM.shake(err); }
     li.querySelectorAll('button').forEach(y => y.disabled = false);
     err.textContent = x.status === 409 ? 'This booking was already updated. Tap Refresh to see the latest.' : x.status === 400 && b.dataset.act === 'finish' ? 'Add at least one photo that finished uploading, then try again.' : 'That didn’t go through. Check your connection and try again.';
   }

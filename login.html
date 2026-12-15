@@ -36,7 +36,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/pages.css">
 <link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/motion.css">
 <script src="/assets/gleam.js" defer></script>
+<script src="/assets/motion.js" defer></script>
 
 <script id="wix-site-script" src="https://manage.wix.com/_api/headless-business-setup/v1/headless-business/site-script.js" data-client-id="ea2ece4b-eb1c-48a5-aae5-b77fd4593c4b" async></script><style>
 /* login page styles */
@@ -240,7 +242,22 @@ function setMode(m){
   $('authBtn').disabled = false;
   show('authForm');
   paintLock();
+  needState();
 }
+// The button stays gray and says what's missing until the form can be sent (tapping it still explains and shakes).
+function needState(){
+  const b = $('authBtn'); if (busy || b.disabled || b.classList.contains('gm-busy')) return;
+  // a browser's saved login can fill the boxes before the page is allowed to read them: count that as filled
+  const filled = el => { try { return el.matches(':autofill') || el.matches(':-webkit-autofill'); } catch (x) { try { return el.matches(':-webkit-autofill'); } catch (y) { return false; } } };
+  if (filled($('email')) || filled($('password'))) { b.classList.remove('gm-need'); b.textContent = mode === 'in' ? 'Log in' : 'Create account'; return; }
+  const email = $('email').value.trim(), pw = $('password').value;
+  const m = !email ? 'Enter your email' : !/^\S+@\S+\.\S+$/.test(email) ? 'Finish your email address' : !pw ? 'Enter your password'
+    : mode === 'up' && pw.length < 8 ? (8 - pw.length) + ' more character' + (8 - pw.length === 1 ? '' : 's') + ' for your password' : '';
+  b.classList.toggle('gm-need', !!m);
+  b.textContent = m || (mode === 'in' ? 'Log in' : 'Create account');
+}
+['email', 'password'].forEach(id => { $(id).addEventListener('input', needState); $(id).addEventListener('change', needState); });
+[400, 1200, 2500].forEach(ms => setTimeout(needState, ms));
 $('tabIn').addEventListener('click', () => setMode('in'));
 $('tabUp').addEventListener('click', () => setMode('up'));
 $('checkBack').addEventListener('click', () => setMode('in'));
@@ -252,16 +269,16 @@ $('pwToggle').addEventListener('click', () => {
 });
 
 async function run(btn, label, fn, errEl){
-  if (busy) return; busy = true; btn.disabled = true; const old = btn.innerHTML; btn.textContent = label; errEl.textContent = '';
+  if (busy) return; busy = true; btn.disabled = true; const old = btn.innerHTML; if (window.GM) GM.busy(btn, label); else btn.textContent = label; errEl.textContent = '';
   let keepBusy = false;
   try {
     const r = await fn();
     if (r && r.ok && r.checkEmail) { $('checkEmailText').textContent = 'Check your email. We sent a link to ' + $('email').value.trim() + ' to confirm your account. Open it on this device to finish signing up (check spam too). Already have a Gleam account with this email? No new link is sent: log in instead, or use Continue with Google.'; $('authTitle').textContent = 'Confirm your email'; show('checkEmail'); }
-    else if (r && r.ok) { keepBusy = true; if (r.done !== false) syncProfile().finally(() => location.assign(returnTo)); }
+    else if (r && r.ok) { keepBusy = true; if (r.done !== false) { if (window.GM && btn.id === 'authBtn') GM.done(btn, mode === 'in' ? 'Logged in' : 'Account created'); syncProfile().finally(() => location.assign(returnTo)); } }
     else if (r && r.errorCode === 'locked') { paintLock(); }
-    else { errEl.textContent = (MSG[r && r.errorCode] || MSG.generic) + ((r && r.note) || ''); if (r && r.errorCode === 'emailAlreadyExists') setTimeout(() => { setMode('in'); $('authErr').textContent = MSG.emailAlreadyExists; }, 0); }
+    else { errEl.textContent = (MSG[r && r.errorCode] || MSG.generic) + ((r && r.note) || ''); if (window.GM) GM.shake(r && r.errorCode === 'invalidPassword' ? $('password').closest('.f') : errEl); if (r && r.errorCode === 'emailAlreadyExists') setTimeout(() => { setMode('in'); $('authErr').textContent = MSG.emailAlreadyExists; }, 0); }
   } catch (e) { errEl.textContent = 'We couldn’t reach the login service. Check your connection and try again.'; }
-  finally { if (!keepBusy) { busy = false; btn.disabled = false; btn.innerHTML = old; paintLock(); } }
+  finally { if (!keepBusy) { busy = false; if (window.GM) GM.idle(btn); btn.disabled = false; btn.innerHTML = old; paintLock(); needState(); } }
 }
 $('googleBtn').addEventListener('click', () => {
   run($('googleBtn'), 'Opening Google…', async () => { const r = await loginWithGoogle(returnTo); return r.ok ? { ok: true, done: false } : r; }, $('authErr'));
@@ -269,8 +286,8 @@ $('googleBtn').addEventListener('click', () => {
 $('authForm').addEventListener('submit', e => {
   e.preventDefault();
   const email = $('email').value.trim(), pw = $('password').value;
-  if (!/^\S+@\S+\.\S+$/.test(email)) { $('authErr').textContent = 'Enter your email address.'; $('email').focus(); return; }
-  if (!pw) { $('authErr').textContent = 'Enter your password.'; $('password').focus(); return; }
+  if (!/^\S+@\S+\.\S+$/.test(email)) { $('authErr').textContent = 'Enter your email address.'; $('email').focus(); if (window.GM) GM.shake($('email').closest('.f')); return; }
+  if (!pw) { $('authErr').textContent = 'Enter your password.'; $('password').focus(); if (window.GM) GM.shake($('password').closest('.f')); return; }
   if (mode === 'in') {
     try { localStorage.removeItem('gleam-pending-profile'); } catch (x) {}
     if (lockLeft() > 0) { paintLock(); return; }

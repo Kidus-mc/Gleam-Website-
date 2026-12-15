@@ -1,0 +1,102 @@
+/* Gleam micro-interactions (used with assets/motion.js). One accent, short springy motion,
+   everything calm when the visitor asks for reduced motion. */
+:root{--spring:cubic-bezier(0.34,1.56,0.64,1);--spring-soft:cubic-bezier(0.2,1.25,0.35,1)}
+
+/* ---------- 4. Pay, spin, check ---------- */
+.gm-spin{display:inline-block;width:1.05em;height:1.05em;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:gmSpin 700ms linear infinite;vertical-align:-0.18em;flex:none}
+@keyframes gmSpin{to{transform:rotate(360deg)}}
+.gm-busy,.gm-ok{display:inline-flex!important;align-items:center;justify-content:center;gap:0.6em;cursor:progress}
+.gm-busy[disabled],.gm-ok[disabled]{opacity:1!important}
+.gm-check{width:1.25em;height:1.25em;flex:none;stroke-dasharray:24;stroke-dashoffset:24;animation:gmDraw 420ms var(--spring-soft) 60ms forwards}
+.gm-ok{animation:gmOk 520ms var(--spring)}
+@keyframes gmDraw{to{stroke-dashoffset:0}}
+@keyframes gmOk{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
+
+/* ---------- 5. Shake ---------- */
+.gm-shake{animation:gmShake 440ms cubic-bezier(0.36,0.07,0.19,0.97) both}
+@keyframes gmShake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+
+/* ---------- 6. Gray says what's missing ---------- */
+.gm-need,.gm-need:hover{background:var(--surface-2)!important;color:var(--muted)!important;box-shadow:none!important;cursor:not-allowed}
+.gm-need::before{content:"";display:inline-block;width:0.45em;height:0.45em;margin-right:0.6em;border-radius:50%;background:currentColor;opacity:0.6;vertical-align:0.12em}
+
+/* ---------- 1. Like that pops ---------- */
+.gm-heart{position:relative;display:inline-grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:9999px;border:1px solid var(--line-strong);background:transparent;color:var(--muted);cursor:pointer;transition:border-color 240ms ease-out,color 240ms ease-out}
+.gm-heart svg{width:1.2rem;height:1.2rem;transition:transform 380ms var(--spring)}
+.gm-heart:hover{border-color:var(--foreground);color:var(--foreground)}
+.gm-heart:active svg{transform:scale(0.8)}
+.gm-heart[aria-pressed="true"]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.gm-heart[aria-pressed="true"] svg path{fill:currentColor}
+.gm-heart.gm-pop svg{animation:gmPop 520ms var(--spring)}
+.gm-heart.gm-pop::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid var(--accent);animation:gmRing 560ms ease-out forwards;pointer-events:none}
+@keyframes gmPop{0%{transform:scale(1)}25%{transform:scale(0.7)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+@keyframes gmRing{from{transform:scale(0.7);opacity:0.9}to{transform:scale(1.7);opacity:0}}
+
+/* ---------- 2. Copy -> Copied ---------- */
+.gm-copy{display:inline-flex;align-items:center;gap:0.35rem;min-height:2rem;padding:0 0.7rem;margin-left:0.4rem;border-radius:9999px;border:1px solid var(--line-strong);background:transparent;color:var(--muted);font:inherit;font-size:0.75rem;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;vertical-align:middle;transition:color 200ms ease-out,border-color 200ms ease-out,background-color 200ms ease-out,transform 160ms ease-out}
+.gm-copy:hover{color:var(--foreground);border-color:var(--foreground)}
+.gm-copy:active{transform:scale(0.94)}
+.gm-copy svg{width:0.95rem;height:0.95rem}
+.gm-copy.done{color:var(--background);background:var(--accent);border-color:var(--accent)}
+.gm-copy.done span{animation:gmIn 300ms var(--spring)}
+@keyframes gmIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- 3. Bouncy switch (on <input type="checkbox" class="gm-switch">) ---------- */
+input.gm-switch{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:2.75rem;height:1.6rem;margin:0;border-radius:9999px;background:var(--surface-2);border:1px solid var(--line-strong);cursor:pointer;vertical-align:middle;transition:background-color 260ms ease-out,border-color 260ms ease-out}
+input.gm-switch::after{content:"";position:absolute;top:50%;left:0.2rem;width:1.15rem;height:1.15rem;border-radius:50%;background:var(--foreground);transform:translateY(-50%);box-shadow:0 2px 6px rgba(0,0,0,0.35);transition:left 420ms var(--spring),width 200ms ease-out,background-color 260ms ease-out}
+input.gm-switch:active::after{width:1.45rem}
+input.gm-switch:checked{background:var(--accent);border-color:var(--accent)}
+input.gm-switch:checked::after{left:calc(100% - 1.35rem);background:#fff}
+input.gm-switch:checked:active::after{left:calc(100% - 1.65rem)}
+input.gm-switch:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+input.gm-switch:disabled{opacity:0.5;cursor:not-allowed}
+
+/* ---------- 7. Hold to send ---------- */
+[data-hold]{position:relative;overflow:hidden;isolation:isolate;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+[data-hold]::before{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in srgb,var(--accent) 30%,transparent);transform:scaleX(var(--hold,0));transform-origin:left;pointer-events:none}
+[data-hold].holding::before{transition:transform var(--hold-ms,900ms) linear}
+[data-hold].gm-hint{animation:gmShake 380ms cubic-bezier(0.36,0.07,0.19,0.97)}
+.gm-tip{position:fixed;z-index:200;padding:0.45rem 0.75rem;border-radius:0.6rem;background:var(--foreground);color:var(--background);font:600 0.8125rem/1.2 "Onest",system-ui,sans-serif;pointer-events:none;transform:translate(-50%,-100%);animation:gmIn 220ms var(--spring)}
+
+/* ---------- 8. Slide to book ---------- */
+.gm-slide{position:relative;display:flex!important;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.gm-slide .gm-slabel{padding:0 3.75rem;transition:opacity 200ms ease-out;background:linear-gradient(90deg,currentColor 0%,currentColor 40%,rgba(255,255,255,0.95) 50%,currentColor 60%,currentColor 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:gmSheen 2.6s linear infinite}
+@keyframes gmSheen{from{background-position:120% 0}to{background-position:-120% 0}}
+.gm-slide .gm-thumb{position:absolute;left:0.3rem;top:50%;display:grid;place-items:center;width:2.9rem;height:2.9rem;margin-top:-1.45rem;border-radius:50%;background:var(--background);color:var(--accent);box-shadow:0 4px 14px rgba(0,0,0,0.35);transform:translateX(var(--x,0px));cursor:grab;transition:transform 480ms var(--spring)}
+.gm-slide .gm-thumb svg{width:1.3rem;height:1.3rem}
+.gm-slide.dragging .gm-thumb{transition:none;cursor:grabbing}
+.gm-slide.dragging .gm-slabel{opacity:calc(1 - var(--p,0) * 1.4)}
+.gm-slide .gm-fill{position:absolute;inset:0;background:rgba(255,255,255,0.14);transform:scaleX(var(--p,0));transform-origin:left;pointer-events:none;transition:transform 480ms var(--spring)}
+.gm-slide.dragging .gm-fill{transition:none}
+.gm-slide.nudge .gm-thumb{animation:gmNudge 700ms var(--spring)}
+@keyframes gmNudge{0%,100%{transform:translateX(0)}35%{transform:translateX(38px)}}
+
+/* ---------- 11. Liquid glass ---------- */
+.gm-glass{background:linear-gradient(180deg,rgba(255,255,255,0.10),rgba(255,255,255,0.03)) ,rgba(20,20,24,0.52)!important;-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,0.14)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,0.22),inset 0 -1px 0 rgba(255,255,255,0.04),0 10px 30px rgba(0,0,0,0.35)}
+:root[data-theme="light"] .gm-glass{background:linear-gradient(180deg,rgba(255,255,255,0.85),rgba(255,255,255,0.55)),rgba(255,255,255,0.4)!important;border-color:rgba(14,14,16,0.1)!important;box-shadow:inset 0 1px 0 #fff,0 10px 30px rgba(14,14,16,0.12)}
+
+/* ---------- 9. Plus menu (phones) ---------- */
+.gm-plus{display:none}
+@media (max-width:767px){
+  .gm-plus{display:block;position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(5.25rem + env(safe-area-inset-bottom,0px));z-index:46}
+  body.bk-open .gm-plus,body.drawer-open .gm-plus,body:has(.gc.on) .gm-plus,body:has(.mobile-menu.open) .gm-plus{display:none}
+}
+.gm-plus-btn{position:relative;display:grid;place-items:center;width:3.25rem;height:3.25rem;border-radius:50%;color:var(--foreground);cursor:pointer;transition:transform 420ms var(--spring)}
+.gm-plus-btn svg{width:1.4rem;height:1.4rem;transition:transform 460ms var(--spring)}
+.gm-plus-btn:active{transform:scale(0.9)}
+.gm-plus[data-open] .gm-plus-btn svg{transform:rotate(135deg)}
+.gm-plus-scrim{position:fixed;inset:0;z-index:-1;background:rgba(0,0,0,0.35);opacity:0;pointer-events:none;transition:opacity 260ms ease-out}
+.gm-plus[data-open] .gm-plus-scrim{opacity:1;pointer-events:auto}
+.gm-plus-menu{position:absolute;right:0;bottom:calc(100% + 0.75rem);display:flex;flex-direction:column;align-items:flex-end;gap:0.6rem;pointer-events:none}
+.gm-plus-menu a,.gm-plus-menu button{display:inline-flex;align-items:center;gap:0.6rem;min-height:2.9rem;padding:0 1.1rem;border-radius:9999px;color:var(--foreground);font:inherit;font-size:0.9375rem;font-weight:600;white-space:nowrap;cursor:pointer;opacity:0;transform:translateY(14px) scale(0.85);transform-origin:right bottom;transition:opacity 200ms ease-out,transform 420ms var(--spring);transition-delay:calc((3 - var(--i)) * 35ms)}
+.gm-plus .gm-plus-menu svg{display:block;flex:none;width:1.15rem;height:1.15rem;min-width:1.15rem;color:var(--accent)}
+.gm-plus[data-open] .gm-plus-menu{pointer-events:auto}
+.gm-plus[data-open] .gm-plus-menu a,.gm-plus[data-open] .gm-plus-menu button{opacity:1;transform:none;transition-delay:calc(var(--i) * 45ms)}
+
+@media (prefers-reduced-motion:reduce){
+  .gm-spin{animation-duration:1.6s}
+  .gm-check{animation:none;stroke-dashoffset:0}
+  .gm-ok,.gm-shake,.gm-heart.gm-pop svg,.gm-heart.gm-pop::after,[data-hold].gm-hint,.gm-slide.nudge .gm-thumb,.gm-slide .gm-slabel,.gm-copy.done span,.gm-tip{animation:none}
+  .gm-slide .gm-slabel{-webkit-text-fill-color:currentColor;background:none}
+  input.gm-switch::after,.gm-slide .gm-thumb,.gm-slide .gm-fill,.gm-plus-btn svg,.gm-plus-menu a,.gm-plus-menu button{transition-duration:1ms!important;transition-delay:0ms!important}
+}
