@@ -5,8 +5,10 @@ import { queryItems } from '../lib/wix.mjs';
 import { stripeOn } from '../lib/stripe.mjs';
 import { chargeBooking } from '../lib/payments.mjs';
 import { sendEmail, sendText, quietly } from '../lib/notify.mjs';
+import { PAUSED } from '../lib/paused.mjs';
 
 export default async () => {
+  if (PAUSED) return new Response('paused');
   if (!stripeOn()) return new Response('payments off');
   const now = new Date().toISOString();
   const due = await queryItems('BookingRequests', {
