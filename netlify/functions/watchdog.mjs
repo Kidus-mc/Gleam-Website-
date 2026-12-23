@@ -4,6 +4,7 @@
 // this catches outages even when nobody is using the site.
 import { queryItems, SUPABASE_URL, SUPABASE_KEY } from '../lib/wix.mjs';
 import { alertOwner } from '../lib/ops.mjs';
+import { PAUSED } from '../lib/paused.mjs';
 
 const SITE = process.env.URL || 'https://allgleam.netlify.app';
 const within = (ms, p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('no answer in ' + ms / 1000 + 's')), ms))]);
@@ -34,6 +35,7 @@ export async function runChecks() {
 }
 
 export default async (req, ctx) => {
+  if (PAUSED) return new Response('paused');
   const results = await runChecks();
   const bad = results.filter(r => !r.ok);
   for (const r of bad) {

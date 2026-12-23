@@ -33,6 +33,7 @@ Plain static site (HTML, CSS, JS) with no build step, plus a few Netlify functio
 - `netlify/functions/my-application.mjs`: the member's latest application and whether it's live.
 - `netlify/functions/upload-url.mjs`: one-time photo upload links for logged-in detailers.
 - `netlify/functions/health.mjs`: says whether the server is set up.
+- `netlify/lib/paused.mjs`: the switch that pauses all of Gleam (site, API, scheduled jobs, alert emails). Set `PAUSED` to `false` to bring it back.
 - `netlify/functions/watchdog.mjs`: every 5 minutes checks the site, Wix and Supabase; emails ADMIN_EMAIL if one is down.
 - `netlify/functions/report.mjs`: the login pages report sign-up/login failures that happen in the browser (e.g. Supabase email limits); emails ADMIN_EMAIL.
 - `netlify/lib/ops.mjs`: the "something broke" emails (one per problem every 10 minutes at most, 20 a day per server). Any 5xx from a function sends one.

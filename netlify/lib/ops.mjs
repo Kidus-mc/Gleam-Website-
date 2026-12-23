@@ -2,6 +2,7 @@
 // Each kind of problem is emailed at most once every 10 minutes per running server, and never more
 // than 20 a day per server, so a bad outage can't flood the inbox or use up the Resend email quota.
 import { sendEmail, adminEmail } from './notify.mjs';
+import { PAUSED } from './paused.mjs';
 
 const COOLDOWN_MS = 10 * 60_000;
 const MAX_PER_DAY = 20;
@@ -10,6 +11,7 @@ let day = '', sentToday = 0;
 
 /** Emails the owner about a problem. Never throws, never slows the request down (uses ctx.waitUntil). */
 export function alertOwner(ctx, key, subject, lines) {
+  if (PAUSED) return Promise.resolve('skipped');
   try {
     const now = Date.now(), today = new Date(now).toISOString().slice(0, 10);
     if (today !== day) { day = today; sentToday = 0; }
